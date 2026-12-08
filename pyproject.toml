@@ -1,0 +1,19 @@
+[project]
+name = "corp-opinion-backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "xiongping", email = "email@email.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.165.2",
+]
+
+[project.scripts]
+corp-opinion-backend = "corp_opinion_backend:main"
+
+[build-system]
+requires = ["uv_build>=0.12.9,<0.13.0"]
+build-backend = "uv_build"
