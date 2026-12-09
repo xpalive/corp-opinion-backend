@@ -1,4 +1,4 @@
-# src/main.py
+# src/backend/main.py
 from fastapi import FastAPI
 from web.routers import all_routers
 

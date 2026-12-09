@@ -20,9 +20,26 @@ class Settings(BaseSettings):
         case_sensitive=True,
     )
 
+    # Env
+    ENVIRONMENT: str
+    # Database
+    DATABASE_TYPE: str
+    DATABASE_URL: str
+    DATABASE_HOST: str
+    DATABASE_PORT: int
+    DATABASE_USER: str
+    DATABASE_PASSWORD: str
+    DATABASE_SCHEMA: str
+    
+    DATABASE_SOURCES: dict = {}
+
 
 def get_settings() -> Settings:
     """获取全局配置单例"""
     if not ENV_FILE_PATH.exists():
         shutil.copy(ENV_EXAMPLE_FILE_PATH, ENV_FILE_PATH)
     return Settings.settings_cached()
+
+
+# 创建全局配置实例
+settings = get_settings()
