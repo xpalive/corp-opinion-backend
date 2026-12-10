@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from backend.common.enums import DataBaseType
 from backend.core.conf import settings
 
 
@@ -23,15 +24,20 @@ def get_database_url(*, unittest: bool = False, with_database: bool = True) -> U
     :param with_database: 是否包含数据库名（创建数据库时不需要）
     :return:
     """
-
-    url = URL.create(
-        drivername=settings.DATABASE_URL,
-        username=settings.DATABASE_USER,
-        password=settings.DATABASE_PASSWORD,
-        host=settings.DATABASE_HOST,
-        port=settings.DATABASE_PORT,
-        database=settings.DATABASE_SCHEMA,
-    )
+    if(settings.DATABASE_TYPE == DataBaseType.sqlite):
+        url = URL.create(
+            drivername=settings.DATABASE_DRIVERNAME,
+            database=settings.DATABASE_URL
+        )
+    else:    
+        url = URL.create(
+            drivername=settings.DATABASE_URL,
+            username=settings.DATABASE_USER,
+            password=settings.DATABASE_PASSWORD,
+            host=settings.DATABASE_HOST,
+            port=settings.DATABASE_PORT,
+            database=settings.DATABASE_SCHEMA,
+        )
     return url
 
 

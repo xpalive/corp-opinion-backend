@@ -1,3 +1,4 @@
+# src/backend/core/path_conf.py
 from pathlib import Path
 
 # 项目根目录

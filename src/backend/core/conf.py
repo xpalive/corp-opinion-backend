@@ -24,14 +24,20 @@ class Settings(BaseSettings):
     ENVIRONMENT: str
     # Database
     DATABASE_TYPE: str
+    DATABASE_DRIVERNAME: str
     DATABASE_URL: str
     DATABASE_HOST: str
     DATABASE_PORT: int
     DATABASE_USER: str
     DATABASE_PASSWORD: str
-    DATABASE_SCHEMA: str
+    DATABASE_SCHEMA: str | None = None
     
     DATABASE_SOURCES: dict = {}
+    
+    TOKEN_SECRET_KEY: str
+    
+    DATABASE_ECHO: bool = True
+    DATABASE_POOL_ECHO: bool = True
 
 
 def get_settings() -> Settings:

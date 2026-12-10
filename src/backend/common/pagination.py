@@ -1,7 +1,8 @@
 # `Field` 是 Pydantic 里用来给字段加附加规则、说明、默认值、校验的工具。
 from collections.abc import Sequence
+from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Query
 from pydantic import BaseModel, Field
 
 
@@ -40,6 +41,25 @@ class PageData[SchemaT](_PageDetails):
     items: Sequence[SchemaT]
 
 
+class PaginationParam(BaseModel):
+    page: int
+    size: int
+
+    @property
+    def offset(self) -> int:
+        return (self.page - 1) * self.size
+
+    @property
+    def limit(self) -> int:
+        return self.size
+
+def pagination_dep(
+    page: int = Query(1, ge=1, description="页码"),
+    size: int = Query(10, ge=1, le=100, description="页大小"),
+) -> PaginationParam:
+    return PaginationParam(page=page, size=size)
+
 # 分页依赖注入
-DependsPagination = Depends(pagination_ctx(_CustomPage))
-DependsCursorPagination = Depends(pagination_ctx(_CustomCursorPage))
+DependsPagination = Annotated[PaginationParam, Depends(pagination_dep)]
+
+# DependsCursorPagination = Depends(pagination_ctx(_CustomCursorPage))
