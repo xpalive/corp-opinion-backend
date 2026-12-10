@@ -19,7 +19,7 @@ class CompanyRepository:
         stmt = select(CompanyDB).where(CompanyDB.id == id)
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
-    async def page(self, query: CompanyQueryParam, page_info: PaginationParam) -> list[CompanyDB]:
+    async def paginated(self, query: CompanyQueryParam, page_info: PaginationParam) -> list[CompanyDB]:
         stmt = (
             select(CompanyDB)
             .offset(page_info.offset)
@@ -34,7 +34,7 @@ class CompanyRepository:
         return res.scalars().all()
     
     
-    async def list(self, kw: str) -> list[CompanyDB]:
+    async def list_all(self, kw: str) -> list[CompanyDB]:
         stmt = (
             select(CompanyDB)
             .where(CompanyDB.company_name.like(":company_name"))

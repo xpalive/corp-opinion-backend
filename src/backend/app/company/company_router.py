@@ -2,7 +2,7 @@ import traceback
 from typing import Annotated
 
 # Query表名参数的来源是url带的query string
-from fastapi import APIRouter, Body, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Body, File, Form, UploadFile
 
 from backend.app.company import (
     DependsCompanyRepository,
@@ -10,7 +10,6 @@ from backend.app.company import (
 )
 from backend.app.company.company_model import Company
 from backend.app.company.company_schema import CompanyQueryParam
-from backend.app.company.company_service import CompanyService
 from backend.common.pagination import DependsPagination, PageData
 from backend.common.response_schema import ResponseSchemaModel, response_base
 
@@ -25,7 +24,7 @@ async def paginated(
     query: Annotated[CompanyQueryParam, Body()],
     rep: DependsCompanyRepository,
 ) -> ResponseSchemaModel[PageData[Company]]:
-    await rep.page(query=query, page=page_info)
+    await rep.paginated(query=query, page=page_info)
     # page_data = await user_service.query_company_paginated(
     # db=db,
     # dept=query.dept,
