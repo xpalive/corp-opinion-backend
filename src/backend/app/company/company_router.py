@@ -3,9 +3,9 @@ from typing import Annotated
 
 # Query表名参数的来源是url带的query string
 from fastapi import APIRouter, Body, File, Form, UploadFile
+from fastapi.responses import StreamingResponse
 
 from backend.app.company import (
-    DependsCompanyRepository,
     DependsCompanyService,
 )
 from backend.app.company.company_model import Company
@@ -22,17 +22,9 @@ router = APIRouter(prefix="/company", tags=["企业"])
 async def paginated(
     page_info: DependsPagination,
     query: Annotated[CompanyQueryParam, Body()],
-    rep: DependsCompanyRepository,
+    serv: DependsCompanyService,
 ) -> ResponseSchemaModel[PageData[Company]]:
-    await rep.paginated(query=query, page=page_info)
-    # page_data = await user_service.query_company_paginated(
-    # db=db,
-    # dept=query.dept,
-    # username=query.username,
-    # phone=query.phone,
-    # status=query.status,
-    # )
-    page = PageData(total=1, page=1, size=1, total_pages=1, items=[])
+    page: PageData[Company] = await serv.paginated(query=query, page_info=page_info)
     return response_base.success(data=page)
 
 
@@ -41,13 +33,40 @@ async def upload(
     serv: DependsCompanyService,
     file: Annotated[UploadFile, File(...)],
     data_owner: Annotated[str, Form(description="备注")],
-):
+) -> ResponseSchemaModel[int]:
     try:
         data = serv.parse_company_excel(file)
         if not data:
             return response_base.fail(msg="没有读到有效数据")
         await serv.batch_insert_company(data, data_owner)
-        return response_base.success(data={"count": len(data)})
+        return response_base.success(data=len(data))
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
         return response_base.fail(data=f"导入失败：{str(e)}")
+
+
+@router.post("/download")
+async def download(
+    serv: DependsCompanyService,
+    data_owner: Annotated[str, Form(description="数据归属")],
+    tpl: Annotated[bool, Form(description="是否下载模版")],
+):
+    try:
+        
+        if tpl:
+            datas = None
+            tpl_fileName = '_tpl'
+        else:
+            datas = await serv.list_all(CompanyQueryParam(data_owner=data_owner))
+            tpl_fileName = ''
+        output = serv.generate_company_excel(datas=datas)
+        return StreamingResponse(
+            output,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{data_owner}_company_export{tpl_fileName}.xlsx"'
+            },
+        )
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        return response_base.fail(data=f"导出失败：{str(e)}")

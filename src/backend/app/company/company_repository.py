@@ -1,6 +1,6 @@
 # company_repository.py
 from fastapi import Depends
-from sqlalchemy import func, select
+from sqlalchemy import bindparam, func, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,47 +19,52 @@ class CompanyRepository:
         stmt = select(CompanyDB).where(CompanyDB.id == id)
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
-    async def paginated(self, query: CompanyQueryParam, page_info: PaginationParam) -> list[CompanyDB]:
-        stmt = (
-            select(CompanyDB)
-            .offset(page_info.offset)
-            .limit(page_info.limit)
-        )
+    async def paginated(
+        self, query: CompanyQueryParam, page_info: PaginationParam
+    ) -> list[CompanyDB]:
+        stmt = select(CompanyDB).offset(page_info.offset).limit(page_info.limit)
         params = {}
-        if query.company_name:
-            stmt = stmt.where(CompanyDB.company_name.like(":kw"))
-            params["kw"] = f"%{query.company_name}%"
-        
+        stmt = self.build_filter(query, stmt, params)
+
         res = await self.db.execute(stmt, params)
         return res.scalars().all()
-    
-    
-    async def list_all(self, kw: str) -> list[CompanyDB]:
-        stmt = (
-            select(CompanyDB)
-            .where(CompanyDB.company_name.like(":company_name"))
-        )
-        res = await self.db.execute(stmt, {"company_name": f"%{kw}%"})
-        return res.scalars().all()
-    
 
-    async def count(self, kw: str) -> int:
-        stmt = (
-            select(func.count())
-            .select_from(CompanyDB)
-            .where(CompanyDB.company_name.like(":company_name"))
-        )
-        return (await self.db.execute(stmt, {"company_name": f"%{kw}%"})).scalar_one()
+    def build_filter(self, query, stmt, params):
+        if query:
+            if query.company_name:
+                stmt = stmt.where(
+                    CompanyDB.company_name.like(bindparam("company_name"))
+                )
+                params["company_name"] = f"%{query.company_name}%"
+            if query.data_owner:
+                stmt = stmt.where(CompanyDB.data_owner == (bindparam("data_owner")))
+                params["data_owner"] = query.data_owner
+        return stmt
+
+    async def count(self, query: CompanyQueryParam) -> int:
+        stmt = select(func.count()).select_from(CompanyDB)
+        params = {}
+        stmt = self.build_filter(query, stmt, params)
+
+        return (await self.db.execute(stmt, params)).scalar_one()
+
+    async def list_all(self, query: CompanyQueryParam | None = None) -> list[CompanyDB]:
+        stmt = select(CompanyDB)
+        params = {}
+        stmt = self.build_filter(query, stmt, params)
+
+        res = await self.db.execute(stmt, params)
+        return res.scalars().all()
 
     async def insertValues(self, data_list: list[dict], data_owner: str):
         base_default = {"data_owner": data_owner}
         entities = [CompanyDB(**{**base_default, **row}) for row in data_list]
         self.dbtrans.add_all(entities)
-        
+
         await self.dbtrans.commit()
 
-    async def onConflictDoUpdateValues(self, data_list: list[dict], data_owner: str):       
-        base_default = {"data_owner":data_owner}
+    async def onConflictDoUpdateValues(self, data_list: list[dict], data_owner: str):
+        base_default = {"data_owner": data_owner}
         payloads = []
         for row in data_list:
             payload = {**base_default, **row}
