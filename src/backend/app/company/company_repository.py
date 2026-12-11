@@ -1,13 +1,12 @@
 # company_repository.py
-from fastapi import Depends
-from sqlalchemy import bindparam, func, select
+
+from sqlalchemy import CursorResult, bindparam, delete, func, select
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.company.company_model import Company, CompanyDB
+from backend.app.company.company_model import CompanyDB
 from backend.app.company.company_schema import CompanyQueryParam
 from backend.common.pagination import PaginationParam
-from backend.database.db import get_db
 
 
 class CompanyRepository:
@@ -18,6 +17,14 @@ class CompanyRepository:
     async def get_by_id(self, id: int) -> CompanyDB | None:
         stmt = select(CompanyDB).where(CompanyDB.id == id)
         return (await self.db.execute(stmt)).scalar_one_or_none()
+
+    async def del_company(self, id: int) -> int:
+        stmt = delete(CompanyDB).where(CompanyDB.id == id)
+        res = await self.db.execute(stmt)
+        # 收窄类型
+        if isinstance(res, CursorResult):
+            return res.rowcount
+        return 0
 
     async def paginated(
         self, query: CompanyQueryParam, page_info: PaginationParam

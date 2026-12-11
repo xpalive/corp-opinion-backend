@@ -28,6 +28,16 @@ async def paginated(
     return response_base.success(data=page)
 
 
+@router.delete("/{id}", summary="删除企业")
+# annotated 把「目标类型」和「怎么拿到这个对象的依赖规则」打包在一起；依赖是延迟执行，不是定义时立刻执行。
+# Annotated 用于封装类型及外挂信息
+async def del_company(
+    serv: DependsCompanyService,
+) -> ResponseSchemaModel[int]:
+    count: int = await serv.del_company(id)
+    return response_base.success(data=count)
+
+
 @router.post("/upload")
 async def upload(
     serv: DependsCompanyService,
@@ -52,13 +62,12 @@ async def download(
     tpl: Annotated[bool, Form(description="是否下载模版")],
 ):
     try:
-        
         if tpl:
             datas = None
-            tpl_fileName = '_tpl'
+            tpl_fileName = "_tpl"
         else:
             datas = await serv.list_all(CompanyQueryParam(data_owner=data_owner))
-            tpl_fileName = ''
+            tpl_fileName = ""
         output = serv.generate_company_excel(datas=datas)
         return StreamingResponse(
             output,
