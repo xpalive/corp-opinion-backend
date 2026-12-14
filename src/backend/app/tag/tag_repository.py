@@ -25,8 +25,16 @@ class TagRepository:
         await self.dbtrans.execute(update(model), payload)
         await self.dbtrans.commit()
 
-    async def rename(self, model: type[TagDB] | type[SubTagDB], id: int, name: str) -> None:
-        await self.dbtrans.execute(update(model).where(model.id == id).values(name=name))
+    async def update(
+        self,
+        model: type[TagDB] | type[SubTagDB],
+        id: int,
+        name: str,
+        data_owner: str,
+    ) -> None:
+        await self.dbtrans.execute(
+            update(model).where(model.id == id).values(name=name, data_owner=data_owner)
+        )
         await self.dbtrans.commit()
 
     async def delete_tag(self, id: int) -> None:

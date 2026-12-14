@@ -23,21 +23,25 @@ class TagService:
             sub_map[sub.tag_id].append(SubTag(**orm_mapper.to_dict(sub)))
         return [Tag(**orm_mapper.to_dict(tag), children=sub_map[tag.id]) for tag in tags]
 
-    async def create_tag(self, name: str) -> int:
+    async def create_tag(self, name: str, data_owner: str) -> int:
         rows = await self.rep.list_all(TagDB)
-        obj = await self.rep.add(TagDB, name=name, sort=_next_sort(rows))
+        obj = await self.rep.add(
+            TagDB, name=name, data_owner=data_owner, sort=_next_sort(rows)
+        )
         return obj.id
 
-    async def create_sub_tag(self, tag_id: int, name: str) -> int:
+    async def create_sub_tag(self, tag_id: int, name: str, data_owner: str) -> int:
         rows = [row for row in await self.rep.list_all(SubTagDB) if row.tag_id == tag_id]
-        obj = await self.rep.add(SubTagDB, tag_id=tag_id, name=name, sort=_next_sort(rows))
+        obj = await self.rep.add(
+            SubTagDB, tag_id=tag_id, name=name, data_owner=data_owner, sort=_next_sort(rows)
+        )
         return obj.id
 
-    async def update_tag(self, id: int, name: str) -> None:
-        await self.rep.rename(TagDB, id, name)
+    async def update_tag(self, id: int, name: str, data_owner: str) -> None:
+        await self.rep.update(TagDB, id, name, data_owner)
 
-    async def update_sub_tag(self, id: int, name: str) -> None:
-        await self.rep.rename(SubTagDB, id, name)
+    async def update_sub_tag(self, id: int, name: str, data_owner: str) -> None:
+        await self.rep.update(SubTagDB, id, name, data_owner)
 
     async def delete_tag(self, id: int) -> None:
         await self.rep.delete_tag(id)

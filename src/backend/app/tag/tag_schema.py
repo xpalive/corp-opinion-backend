@@ -7,6 +7,7 @@ class TagParam(BaseModel):
     """大标签参数"""
 
     name: str = Field(description="标签名称")
+    data_owner: str = Field(description="数据归属")
 
 
 class SubTagParam(TagParam):

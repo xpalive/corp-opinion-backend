@@ -24,7 +24,9 @@ async def create_tag(
     serv: DependsTagService,
     param: Annotated[TagParam, Body()],
 ) -> ResponseSchemaModel[int]:
-    return response_base.success(data=await serv.create_tag(param.name))
+    return response_base.success(
+        data=await serv.create_tag(param.name, param.data_owner)
+    )
 
 
 @router.put("/{id}", summary="修改大标签")
@@ -33,7 +35,7 @@ async def update_tag(
     param: Annotated[TagParam, Body()],
     id: int = Path(..., description="大标签主键ID"),
 ) -> ResponseModel:
-    await serv.update_tag(id, param.name)
+    await serv.update_tag(id, param.name, param.data_owner)
     return response_base.success()
 
 
@@ -52,7 +54,7 @@ async def create_sub_tag(
     param: Annotated[SubTagParam, Body()],
 ) -> ResponseSchemaModel[int]:
     return response_base.success(
-        data=await serv.create_sub_tag(param.tag_id, param.name)
+        data=await serv.create_sub_tag(param.tag_id, param.name, param.data_owner)
     )
 
 
@@ -62,7 +64,7 @@ async def update_sub_tag(
     param: Annotated[TagParam, Body()],
     id: int = Path(..., description="小标签主键ID"),
 ) -> ResponseModel:
-    await serv.update_sub_tag(id, param.name)
+    await serv.update_sub_tag(id, param.name, param.data_owner)
     return response_base.success()
 
 
