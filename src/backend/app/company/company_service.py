@@ -53,8 +53,8 @@ class CompanyService:
     async def batch_insert_company(self, data_list: list[dict], data_owner: str):
         await self.rep.onConflictDoUpdateValues(data_list, data_owner)
         
-    async def del_company(self, id: int):
-        await self.rep.del_company(id)
+    async def del_company(self, id: int) -> int:
+        return await self.rep.del_company(id)
 
     async def paginated(
         self, query: CompanyQueryParam, page_info: PaginationParam

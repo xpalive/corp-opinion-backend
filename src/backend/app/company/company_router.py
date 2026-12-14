@@ -2,7 +2,7 @@ import traceback
 from typing import Annotated
 
 # Query表名参数的来源是url带的query string
-from fastapi import APIRouter, Body, File, Form, UploadFile
+from fastapi import APIRouter, Body, File, Form, Path, UploadFile
 from fastapi.responses import StreamingResponse
 
 from backend.app.company import (
@@ -33,6 +33,7 @@ async def paginated(
 # Annotated 用于封装类型及外挂信息
 async def del_company(
     serv: DependsCompanyService,
+    id: int = Path(..., description="企业主键ID"),
 ) -> ResponseSchemaModel[int]:
     count: int = await serv.del_company(id)
     return response_base.success(data=count)

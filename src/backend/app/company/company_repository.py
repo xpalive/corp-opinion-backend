@@ -20,7 +20,7 @@ class CompanyRepository:
 
     async def del_company(self, id: int) -> int:
         stmt = delete(CompanyDB).where(CompanyDB.id == id)
-        res = await self.db.execute(stmt)
+        res = await self.dbtrans.execute(stmt)
         # 收窄类型
         if isinstance(res, CursorResult):
             return res.rowcount
