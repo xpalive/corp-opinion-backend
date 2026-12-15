@@ -13,6 +13,10 @@ class AiProviderRepository:
         stmt = select(AiProviderDB).order_by(AiProviderDB.id)
         return list((await self.db.execute(stmt)).scalars().all())
 
+    async def get_by_id(self, id: int) -> AiProviderDB | None:
+        stmt = select(AiProviderDB).where(AiProviderDB.id == id)
+        return (await self.db.execute(stmt)).scalar_one_or_none()
+
     async def get_by_name(self, name: str) -> AiProviderDB | None:
         stmt = select(AiProviderDB).where(AiProviderDB.name == name)
         return (await self.db.execute(stmt)).scalar_one_or_none()
