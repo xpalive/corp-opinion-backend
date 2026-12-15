@@ -1,0 +1,138 @@
+import json
+from datetime import date, timedelta
+
+from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
+from backend.app.ai_provider.search.qianfan_repository import QianfanPersistRepository
+from backend.app.ai_provider.search.qianfan_search import create_searcher
+from backend.app.company.company_repository import CompanyRepository
+from backend.app.opinion.opinion_constants import PROVIDER_TABLES
+from backend.app.opinion.opinion_model import (
+    OpinionCard,
+    OpinionReference,
+    OpinionResultDetail,
+)
+from backend.app.opinion.opinion_repository import CompanyOpinionRepository
+from backend.app.opinion.opinion_schema import (
+    OpinionDetailParam,
+    OpinionQueryParam,
+    OpinionSearchParam,
+)
+from backend.app.prompt.prompt_repository import PromptRepository
+from backend.app.prompt.prompt_service import PromptService
+from backend.common.pagination import PageData, PaginationParam
+
+
+class CompanyOpinionService:
+    """企业舆情：编排搜索、持久化、查询、删除"""
+
+    def __init__(
+        self,
+        company_rep: CompanyRepository,
+        provider_rep: AiProviderRepository,
+        prompt_rep: PromptRepository,
+        opinion_rep: CompanyOpinionRepository,
+        persist_rep: QianfanPersistRepository,
+    ):
+        self.company_rep = company_rep
+        self.provider_rep = provider_rep
+        self.prompt_rep = prompt_rep
+        self.opinion_rep = opinion_rep
+        self.persist_rep = persist_rep
+
+    async def paginated(
+        self, query: OpinionQueryParam, page_info: PaginationParam
+    ) -> PageData[OpinionCard]:
+        tables = PROVIDER_TABLES.get(query.ai_provider)
+        if not tables:
+            return PageData(
+                items=[],
+                total=0,
+                page=page_info.page,
+                size=page_info.size,
+                total_pages=0,
+            )
+        rows = await self.opinion_rep.paginated(
+            tables["result"], query.data_owner, page_info
+        )
+        total = await self.opinion_rep.count(tables["result"], query.data_owner)
+        return PageData(
+            items=[OpinionCard(**row) for row in rows],
+            total=total,
+            page=page_info.page,
+            size=page_info.size,
+            total_pages=(total + page_info.size - 1) // page_info.size,
+        )
+
+    async def detail(self, param: OpinionDetailParam) -> OpinionResultDetail:
+        tables = PROVIDER_TABLES.get(param.ai_provider)
+        if not tables:
+            raise ValueError("未配置该供应商的结果表")
+        result = await self.opinion_rep.get_result(tables["result"], param.result_id)
+        if not result:
+            raise ValueError("结果不存在")
+        details = await self.opinion_rep.list_details(
+            tables["detail"], result["company_credit_code"], result["data_owner"]
+        )
+        return OpinionResultDetail(
+            **result, references=[OpinionReference(**row) for row in details]
+        )
+
+    async def delete_result(self, ai_provider: str, result_id: int) -> None:
+        tables = PROVIDER_TABLES.get(ai_provider)
+        if not tables:
+            return
+        await self.opinion_rep.delete_result(
+            tables["result"], tables["detail"], result_id
+        )
+
+    async def search(self, param: OpinionSearchParam) -> int:
+        company = await self.company_rep.get_by_id(param.company_id)
+        if not company:
+            raise ValueError("企业不存在")
+        provider = await self.provider_rep.get_by_id(param.provider_id)
+        if not provider:
+            raise ValueError("供应商不存在")
+        if provider.name not in PROVIDER_TABLES:
+            raise ValueError("未配置该供应商的结果表")
+        prompt = await self.prompt_rep.get_by_id(param.prompt_id)
+        if not prompt:
+            raise ValueError("提示词不存在")
+
+        content = PromptService.replace_placeholders(
+            prompt.content, [company.company_name]
+        )
+        role = "system" if prompt.prompt_type == "系统提示词" else "user"
+        searcher = create_searcher(provider.name, json.loads(provider.config))
+        search_result = await searcher.search(content, role)
+
+        today = date.today()
+        result = {
+            "company_id": company.id,
+            "company_name": company.company_name,
+            "company_credit_code": company.company_credit_code,
+            "content": search_result.content,
+            "finish_reason": search_result.finish_reason,
+            "usage": search_result.usage,
+            "data_owner": company.data_owner,
+            "ai_provider": provider.name,
+            "search_time": today,
+            "next_update_time": today + timedelta(days=param.next_update_days),
+        }
+        details = [
+            {
+                "company_credit_code": company.company_credit_code,
+                "data_owner": company.data_owner,
+                "content": ref.get("content"),
+                "date": ref.get("date"),
+                "icon": ref.get("icon"),
+                "image": ref.get("image"),
+                "title": ref.get("title"),
+                "type": ref.get("type"),
+                "url": ref.get("url", ""),
+                "video": ref.get("video"),
+                "web_anchor": ref.get("web_anchor"),
+                "website": ref.get("website"),
+            }
+            for ref in search_result.references
+        ]
+        return await self.persist_rep.save(result, details)
