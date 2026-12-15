@@ -1,0 +1,35 @@
+import re
+
+from backend.app.prompt.prompt_model import Prompt
+from backend.app.prompt.prompt_repository import PromptRepository
+from backend.app.prompt.prompt_schema import PromptParam
+from backend.common.pagination import PageData, PaginationParam
+from backend.utils.utils import page_mapper
+
+
+class PromptService:
+    def __init__(self, rep: PromptRepository):
+        self.rep = rep
+
+    async def paginated(self, page_info: PaginationParam) -> PageData[Prompt]:
+        objs = await self.rep.paginated(page_info)
+        total = await self.rep.count()
+        return page_mapper.build_page_data(
+            objs=objs, dto_cls=Prompt, pagination_param=page_info, total=total
+        )
+
+    async def create(self, param: PromptParam) -> int:
+        obj = await self.rep.add(**param.model_dump())
+        return obj.id
+
+    async def update(self, id: int, param: PromptParam) -> None:
+        await self.rep.update(id, **param.model_dump())
+
+    async def delete(self, id: int) -> None:
+        await self.rep.delete(id)
+
+    @staticmethod
+    def replace_placeholders(content: str, params: list[str]) -> str:
+        """按 $...$ 出现的顺序依次替换为 params 中的内容"""
+        values = iter(params)
+        return re.sub(r"\$[^$]*\$", lambda match: next(values, match.group()), content)

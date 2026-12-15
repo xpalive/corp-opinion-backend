@@ -1,0 +1,8 @@
+-- 提示词表
+CREATE TABLE IF NOT EXISTS prompt (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  content TEXT NOT NULL,
+  prompt_type TEXT NOT NULL,
+  data_owner TEXT
+);

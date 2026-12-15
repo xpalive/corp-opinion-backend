@@ -1,0 +1,51 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Path
+
+from backend.app.prompt import DependsPromptService
+from backend.app.prompt.prompt_model import Prompt
+from backend.app.prompt.prompt_schema import PromptParam
+from backend.common.pagination import DependsPagination, PageData
+from backend.common.response_schema import (
+    ResponseModel,
+    ResponseSchemaModel,
+    response_base,
+)
+
+router = APIRouter(prefix="/prompt", tags=["提示词"])
+
+
+@router.post("/paginated", summary="分页获取提示词")
+async def paginated(
+    page_info: DependsPagination,
+    serv: DependsPromptService,
+) -> ResponseSchemaModel[PageData[Prompt]]:
+    page: PageData[Prompt] = await serv.paginated(page_info)
+    return response_base.success(data=page)
+
+
+@router.post("", summary="新增提示词")
+async def create(
+    serv: DependsPromptService,
+    param: Annotated[PromptParam, Body()],
+) -> ResponseSchemaModel[int]:
+    return response_base.success(data=await serv.create(param))
+
+
+@router.put("/{id}", summary="修改提示词")
+async def update(
+    serv: DependsPromptService,
+    param: Annotated[PromptParam, Body()],
+    id: int = Path(..., description="提示词主键ID"),
+) -> ResponseModel:
+    await serv.update(id, param)
+    return response_base.success()
+
+
+@router.delete("/{id}", summary="删除提示词")
+async def delete(
+    serv: DependsPromptService,
+    id: int = Path(..., description="提示词主键ID"),
+) -> ResponseModel:
+    await serv.delete(id)
+    return response_base.success()

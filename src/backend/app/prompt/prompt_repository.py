@@ -1,0 +1,40 @@
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.prompt.prompt_model import PromptDB
+from backend.common.pagination import PaginationParam
+
+
+class PromptRepository:
+    def __init__(self, db: AsyncSession, dbtrans: AsyncSession):
+        self.db = db
+        self.dbtrans = dbtrans
+
+    async def paginated(self, page_info: PaginationParam) -> list[PromptDB]:
+        stmt = (
+            select(PromptDB)
+            .order_by(PromptDB.id.desc())
+            .offset(page_info.offset)
+            .limit(page_info.limit)
+        )
+        return list((await self.db.execute(stmt)).scalars().all())
+
+    async def count(self) -> int:
+        stmt = select(func.count()).select_from(PromptDB)
+        return (await self.db.execute(stmt)).scalar_one()
+
+    async def add(self, **values) -> PromptDB:
+        obj = PromptDB(**values)
+        self.dbtrans.add(obj)
+        await self.dbtrans.commit()
+        return obj
+
+    async def update(self, id: int, **values) -> None:
+        await self.dbtrans.execute(
+            update(PromptDB).where(PromptDB.id == id).values(**values)
+        )
+        await self.dbtrans.commit()
+
+    async def delete(self, id: int) -> None:
+        await self.dbtrans.execute(delete(PromptDB).where(PromptDB.id == id))
+        await self.dbtrans.commit()
