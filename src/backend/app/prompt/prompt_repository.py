@@ -1,4 +1,4 @@
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.prompt.prompt_model import PromptDB
@@ -22,6 +22,16 @@ class PromptRepository:
     async def count(self) -> int:
         stmt = select(func.count()).select_from(PromptDB)
         return (await self.db.execute(stmt)).scalar_one()
+
+    async def list_by_owner(self, data_owner: str) -> list[PromptDB]:
+        stmt = (
+            select(PromptDB)
+            .where(
+                or_(PromptDB.data_owner == data_owner, PromptDB.data_owner.is_(None))
+            )
+            .order_by(PromptDB.id)
+        )
+        return list((await self.db.execute(stmt)).scalars().all())
 
     async def get_by_id(self, id: int) -> PromptDB | None:
         stmt = select(PromptDB).where(PromptDB.id == id)

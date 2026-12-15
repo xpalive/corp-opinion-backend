@@ -4,7 +4,7 @@ from backend.app.prompt.prompt_model import Prompt
 from backend.app.prompt.prompt_repository import PromptRepository
 from backend.app.prompt.prompt_schema import PromptParam
 from backend.common.pagination import PageData, PaginationParam
-from backend.utils.utils import page_mapper
+from backend.utils.utils import orm_mapper, page_mapper
 
 
 class PromptService:
@@ -17,6 +17,10 @@ class PromptService:
         return page_mapper.build_page_data(
             objs=objs, dto_cls=Prompt, pagination_param=page_info, total=total
         )
+
+    async def list_by_owner(self, data_owner: str) -> list[Prompt]:
+        objs = await self.rep.list_by_owner(data_owner)
+        return orm_mapper.list_to_dto(objs=objs, dto_cls=Prompt)
 
     async def create(self, param: PromptParam) -> int:
         obj = await self.rep.add(**param.model_dump())

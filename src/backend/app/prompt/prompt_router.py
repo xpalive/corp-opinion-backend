@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Path
+from fastapi import APIRouter, Body, Path, Query
 
 from backend.app.prompt import DependsPromptService
 from backend.app.prompt.prompt_model import Prompt
@@ -13,6 +13,14 @@ from backend.common.response_schema import (
 )
 
 router = APIRouter(prefix="/prompt", tags=["提示词"])
+
+
+@router.get("/list", summary="获取指定数据归属及通用的提示词列表")
+async def list_by_owner(
+    serv: DependsPromptService,
+    data_owner: str = Query(..., description="数据归属"),
+) -> ResponseSchemaModel[list[Prompt]]:
+    return response_base.success(data=await serv.list_by_owner(data_owner))
 
 
 @router.post("/paginated", summary="分页获取提示词")
