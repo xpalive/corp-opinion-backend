@@ -23,6 +23,10 @@ class PromptRepository:
         stmt = select(func.count()).select_from(PromptDB)
         return (await self.db.execute(stmt)).scalar_one()
 
+    async def get_by_id(self, id: int) -> PromptDB | None:
+        stmt = select(PromptDB).where(PromptDB.id == id)
+        return (await self.db.execute(stmt)).scalar_one_or_none()
+
     async def add(self, **values) -> PromptDB:
         obj = PromptDB(**values)
         self.dbtrans.add(obj)
