@@ -94,14 +94,17 @@ class CompanyOpinionService:
             raise ValueError("供应商不存在")
         if provider.name not in PROVIDER_TABLES:
             raise ValueError("未配置该供应商的结果表")
-        prompt = await self.prompt_rep.get_by_id(param.prompt_id)
-        if not prompt:
-            raise ValueError("提示词不存在")
-
-        content = PromptService.replace_placeholders(
-            prompt.content, [company.company_name]
-        )
-        role = "system" if prompt.prompt_type == "系统提示词" else "user"
+        if param.prompt_id:
+            prompt = await self.prompt_rep.get_by_id(param.prompt_id)
+            if not prompt:
+                raise ValueError("提示词不存在")
+            content = PromptService.replace_placeholders(
+                prompt.content, [company.company_name]
+            )
+            role = "system" if prompt.prompt_type == "系统提示词" else "user"
+        else:
+            content = company.company_name
+            role = "user"
         searcher = create_searcher(provider.name, json.loads(provider.config))
         search_result = await searcher.search(content, role)
 
