@@ -113,8 +113,11 @@ class CompanyOpinionService:
             prompt = await self.prompt_rep.get_by_id(param.prompt_id)
             if not prompt:
                 raise ValueError("提示词不存在")
+            placeholders = [company.company_name]
+            if param.keyword:
+                placeholders.append(param.keyword)
             content = PromptService.replace_placeholders(
-                prompt.content, [company.company_name]
+                prompt.content, placeholders
             )
             role = "system" if prompt.prompt_type == "系统提示词" else "user"
         else:
