@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Path
+from fastapi import APIRouter, Body, Path, Query
 
 from backend.app.tag import DependsTagService
 from backend.app.tag.tag_model import Tag
@@ -19,13 +19,27 @@ async def tree(serv: DependsTagService) -> ResponseSchemaModel[list[Tag]]:
     return response_base.success(data=await serv.tree())
 
 
+@router.get("/categories", summary="获取数据分类列表")
+async def categories(serv: DependsTagService) -> ResponseSchemaModel[list[str]]:
+    return response_base.success(data=await serv.list_categories())
+
+
+@router.get("/sub/names", summary="根据数据分类获取二级标签名称")
+async def sub_tag_names(
+    serv: DependsTagService,
+    data_category: str = Query(..., description="数据分类"),
+) -> ResponseSchemaModel[str]:
+    tags = await serv.list_sub_tags_by_category(data_category)
+    return response_base.success(data=",".join(tag.name for tag in tags))
+
+
 @router.post("", summary="新增大标签")
 async def create_tag(
     serv: DependsTagService,
     param: Annotated[TagParam, Body()],
 ) -> ResponseSchemaModel[int]:
     return response_base.success(
-        data=await serv.create_tag(param.name, param.data_owner)
+        data=await serv.create_tag(param.name, param.data_category)
     )
 
 
@@ -35,7 +49,7 @@ async def update_tag(
     param: Annotated[TagParam, Body()],
     id: int = Path(..., description="大标签主键ID"),
 ) -> ResponseModel:
-    await serv.update_tag(id, param.name, param.data_owner)
+    await serv.update_tag(id, param.name, param.data_category)
     return response_base.success()
 
 
@@ -54,7 +68,9 @@ async def create_sub_tag(
     param: Annotated[SubTagParam, Body()],
 ) -> ResponseSchemaModel[int]:
     return response_base.success(
-        data=await serv.create_sub_tag(param.tag_id, param.name, param.data_owner)
+        data=await serv.create_sub_tag(
+            param.tag_id, param.name, param.data_category
+        )
     )
 
 
@@ -64,7 +80,7 @@ async def update_sub_tag(
     param: Annotated[TagParam, Body()],
     id: int = Path(..., description="小标签主键ID"),
 ) -> ResponseModel:
-    await serv.update_sub_tag(id, param.name, param.data_owner)
+    await serv.update_sub_tag(id, param.name, param.data_category)
     return response_base.success()
 
 

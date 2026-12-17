@@ -13,6 +13,21 @@ class TagRepository:
         stmt = select(model).order_by(model.sort, model.id)
         return list((await self.db.execute(stmt)).scalars().all())
 
+    async def list_categories(self) -> list[str]:
+        stmt = select(TagDB.data_category).union(
+            select(SubTagDB.data_category)
+        ).order_by(TagDB.data_category)
+        rows = (await self.db.execute(stmt)).scalars().all()
+        return [category for category in rows if category]
+
+    async def list_sub_tags_by_category(self, data_category: str) -> list[SubTagDB]:
+        stmt = (
+            select(SubTagDB)
+            .where(SubTagDB.data_category == data_category)
+            .order_by(SubTagDB.tag_id, SubTagDB.sort, SubTagDB.id)
+        )
+        return list((await self.db.execute(stmt)).scalars().all())
+
     async def add(self, model: type[TagDB] | type[SubTagDB], **values):
         obj = model(**values)
         self.dbtrans.add(obj)
@@ -30,10 +45,12 @@ class TagRepository:
         model: type[TagDB] | type[SubTagDB],
         id: int,
         name: str,
-        data_owner: str,
+        data_category: str,
     ) -> None:
         await self.dbtrans.execute(
-            update(model).where(model.id == id).values(name=name, data_owner=data_owner)
+            update(model)
+            .where(model.id == id)
+            .values(name=name, data_category=data_category)
         )
         await self.dbtrans.commit()
 
