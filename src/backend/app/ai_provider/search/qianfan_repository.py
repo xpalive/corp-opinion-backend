@@ -1,55 +1,40 @@
-from sqlalchemy import select
-from sqlalchemy.dialects.sqlite import insert
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from backend.app.ai_provider.search.base_repository import BasePersistRepository
 from backend.app.opinion.opinion_model import QianfanResultDB, QianfanResultDetailDB
 
 
-class QianfanPersistRepository:
+class QianfanPersistRepository(BasePersistRepository):
     """百度千帆搜索结果持久化"""
 
-    def __init__(self, dbtrans: AsyncSession):
-        self.dbtrans = dbtrans
+    result_model = QianfanResultDB
+    detail_model = QianfanResultDetailDB
 
-    async def save(self, result: dict, details: list[dict]) -> int:
-        stmt = insert(QianfanResultDB).values(**result)
-        stmt = stmt.on_conflict_do_update(
-            index_elements=["company_credit_code", "data_owner"],
-            set_={
-                "company_id": stmt.excluded.company_id,
-                "company_name": stmt.excluded.company_name,
-                "content": stmt.excluded.content,
-                "finish_reason": stmt.excluded.finish_reason,
-                "usage": stmt.excluded.usage,
-                "ai_provider": stmt.excluded.ai_provider,
-                "search_time": stmt.excluded.search_time,
-                "next_update_time": stmt.excluded.next_update_time,
-            },
-        )
-        await self.dbtrans.execute(stmt)
+    def build_detail(
+        self, company_credit_code: str, data_owner: str, ref: dict
+    ) -> dict:
+        return {
+            "company_credit_code": company_credit_code,
+            "data_owner": data_owner,
+            "content": ref.get("content"),
+            "date": ref.get("date"),
+            "icon": ref.get("icon"),
+            "image": ref.get("image"),
+            "title": ref.get("title"),
+            "type": ref.get("type"),
+            "url": ref.get("url", ""),
+            "video": ref.get("video"),
+            "web_anchor": ref.get("web_anchor"),
+            "website": ref.get("website"),
+        }
 
-        if details:
-            detail_stmt = insert(QianfanResultDetailDB).values(details)
-            detail_stmt = detail_stmt.on_conflict_do_update(
-                index_elements=["company_credit_code", "data_owner", "url"],
-                set_={
-                    "content": detail_stmt.excluded.content,
-                    "date": detail_stmt.excluded.date,
-                    "icon": detail_stmt.excluded.icon,
-                    "image": detail_stmt.excluded.image,
-                    "title": detail_stmt.excluded.title,
-                    "type": detail_stmt.excluded.type,
-                    "video": detail_stmt.excluded.video,
-                    "web_anchor": detail_stmt.excluded.web_anchor,
-                    "website": detail_stmt.excluded.website,
-                },
-            )
-            await self.dbtrans.execute(detail_stmt)
-
-        id_stmt = select(QianfanResultDB.id).where(
-            QianfanResultDB.company_credit_code == result["company_credit_code"],
-            QianfanResultDB.data_owner == result["data_owner"],
-        )
-        result_id = (await self.dbtrans.execute(id_stmt)).scalar_one()
-        await self.dbtrans.commit()
-        return result_id
+    def _detail_update_fields(self, stmt) -> dict:
+        return {
+            "content": stmt.excluded.content,
+            "date": stmt.excluded.date,
+            "icon": stmt.excluded.icon,
+            "image": stmt.excluded.image,
+            "title": stmt.excluded.title,
+            "type": stmt.excluded.type,
+            "video": stmt.excluded.video,
+            "web_anchor": stmt.excluded.web_anchor,
+            "website": stmt.excluded.website,
+        }

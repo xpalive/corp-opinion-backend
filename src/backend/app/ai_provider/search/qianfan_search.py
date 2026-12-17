@@ -1,17 +1,9 @@
 import json
-from dataclasses import dataclass, field
 
 import httpx
 
-
-@dataclass
-class QianfanSearchResult:
-    """千帆搜索返回结果"""
-
-    content: str
-    finish_reason: str
-    usage: str
-    references: list[dict] = field(default_factory=list)
+from backend.app.ai_provider.search.deepseek_search import DeepSeekSearcher
+from backend.app.ai_provider.search.search_types import SearchResult
 
 
 class QianfanSearcher:
@@ -23,7 +15,7 @@ class QianfanSearcher:
         # 除 url、api_key 外的配置项作为请求体参数
         self._body = {k: v for k, v in config.items() if k not in ("url", "api_key")}
 
-    async def search(self, content: str, role: str = "user") -> QianfanSearchResult:
+    async def search(self, content: str, role: str = "user") -> SearchResult:
         body = {
             "messages": [{"content": content, "role": role}],
             **self._body,
@@ -39,7 +31,7 @@ class QianfanSearcher:
             data = resp.json()
 
         choice = data["choices"][0]
-        return QianfanSearchResult(
+        return SearchResult(
             content=choice["message"]["content"],
             finish_reason=choice["finish_reason"],
             usage=json.dumps(data.get("usage", {}), ensure_ascii=False),
@@ -47,7 +39,9 @@ class QianfanSearcher:
         )
 
 
-def create_searcher(provider_name: str, config: dict) -> QianfanSearcher:
+def create_searcher(provider_name: str, config: dict):
     if provider_name == "百度千帆":
         return QianfanSearcher(config)
+    if provider_name == "深度求索":
+        return DeepSeekSearcher(config)
     raise ValueError(f"不支持的搜索供应商：{provider_name}")
