@@ -2,7 +2,7 @@ import json
 from datetime import date, timedelta
 
 from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
-from backend.app.ai_provider.search.qianfan_repository import QianfanPersistRepository
+from backend.app.ai_provider.search.base_repository import BasePersistRepository
 from backend.app.ai_provider.search.qianfan_search import create_searcher
 from backend.app.company.company_repository import CompanyRepository
 from backend.app.opinion.opinion_constants import PROVIDER_TABLES
@@ -31,13 +31,13 @@ class CompanyOpinionService:
         provider_rep: AiProviderRepository,
         prompt_rep: PromptRepository,
         opinion_rep: CompanyOpinionRepository,
-        persist_rep: QianfanPersistRepository,
+        persist_repos: dict[str, BasePersistRepository],
     ):
         self.company_rep = company_rep
         self.provider_rep = provider_rep
         self.prompt_rep = prompt_rep
         self.opinion_rep = opinion_rep
-        self.persist_rep = persist_rep
+        self.persist_repos = persist_repos
 
     async def paginated(
         self, query: OpinionQueryParam, page_info: PaginationParam
@@ -94,6 +94,21 @@ class CompanyOpinionService:
             raise ValueError("供应商不存在")
         if provider.name not in PROVIDER_TABLES:
             raise ValueError("未配置该供应商的结果表")
+
+        # 已搜索且未到下次更新时间，直接返回已有结果
+        existing = await self.opinion_rep.get_result_by_company(
+            PROVIDER_TABLES[provider.name]["result"],
+            company.company_credit_code,
+            company.data_owner,
+            provider.name,
+        )
+        if existing:
+            next_update_time = existing["next_update_time"]
+            if isinstance(next_update_time, str):
+                next_update_time = date.fromisoformat(str(next_update_time)[:10])
+            if date.today() <= next_update_time:
+                return existing["id"]
+
         if param.prompt_id:
             prompt = await self.prompt_rep.get_by_id(param.prompt_id)
             if not prompt:
@@ -121,21 +136,13 @@ class CompanyOpinionService:
             "search_time": today,
             "next_update_time": today + timedelta(days=param.next_update_days),
         }
+        persist_rep = self.persist_repos.get(provider.name)
+        if not persist_rep:
+            raise ValueError("未配置该供应商的持久化实现")
         details = [
-            {
-                "company_credit_code": company.company_credit_code,
-                "data_owner": company.data_owner,
-                "content": ref.get("content"),
-                "date": ref.get("date"),
-                "icon": ref.get("icon"),
-                "image": ref.get("image"),
-                "title": ref.get("title"),
-                "type": ref.get("type"),
-                "url": ref.get("url", ""),
-                "video": ref.get("video"),
-                "web_anchor": ref.get("web_anchor"),
-                "website": ref.get("website"),
-            }
+            persist_rep.build_detail(
+                company.company_credit_code, company.data_owner, ref
+            )
             for ref in search_result.references
         ]
-        return await self.persist_rep.save(result, details)
+        return await persist_rep.save(result, details)

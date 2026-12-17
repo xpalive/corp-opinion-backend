@@ -49,6 +49,27 @@ class CompanyOpinionRepository:
         row = (await self.db.execute(stmt, {"id": id})).mappings().first()
         return dict(row) if row else None
 
+    async def get_result_by_company(
+        self, result_table: str, company_credit_code: str, data_owner: str, ai_provider: str
+    ) -> dict | None:
+        stmt = text(f"""
+            SELECT * FROM {result_table}
+            WHERE company_credit_code = :company_credit_code
+              AND data_owner = :data_owner
+              AND ai_provider = :ai_provider
+        """)
+        row = (
+            await self.db.execute(
+                stmt,
+                {
+                    "company_credit_code": company_credit_code,
+                    "data_owner": data_owner,
+                    "ai_provider": ai_provider,
+                },
+            )
+        ).mappings().first()
+        return dict(row) if row else None
+
     async def list_details(
         self, detail_table: str, company_credit_code: str, data_owner: str
     ) -> list[dict]:

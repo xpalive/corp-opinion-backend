@@ -4,4 +4,8 @@ PROVIDER_TABLES: dict[str, dict[str, str]] = {
         "result": "qianfan_result",
         "detail": "qianfan_result_detail",
     },
+    "深度求索": {
+        "result": "deepseek_result",
+        "detail": "deepseek_result_detail",
+    },
 }

@@ -91,3 +91,43 @@ class QianfanResultDetailDB(BaseDB):
     web_anchor: Mapped[str | None] = mapped_column(nullable=True)
     website: Mapped[str | None] = mapped_column(nullable=True)
     tag_count: Mapped[int] = mapped_column(default=0)
+
+
+class DeepSeekResultDB(BaseDB):
+    __tablename__ = "deepseek_result"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_credit_code", "data_owner", name="uq_deepseek_result_company_owner"
+        ),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_id: Mapped[int]
+    company_name: Mapped[str]
+    company_credit_code: Mapped[str]
+    content: Mapped[str]
+    finish_reason: Mapped[str]
+    usage: Mapped[str]
+    data_owner: Mapped[str]
+    ai_provider: Mapped[str]
+    search_time: Mapped[date]
+    next_update_time: Mapped[date]
+
+
+class DeepSeekResultDetailDB(BaseDB):
+    __tablename__ = "deepseek_result_detail"
+    __table_args__ = (
+        UniqueConstraint(
+            "company_credit_code",
+            "data_owner",
+            "url",
+            name="uq_deepseek_detail_company_owner_url",
+        ),
+        Index("idx_deepseek_result_detail_url", "url"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_credit_code: Mapped[str]
+    data_owner: Mapped[str]
+    type: Mapped[str | None] = mapped_column(nullable=True)
+    url: Mapped[str]
+    title: Mapped[str | None] = mapped_column(nullable=True)
+    tag_count: Mapped[int] = mapped_column(default=0)
