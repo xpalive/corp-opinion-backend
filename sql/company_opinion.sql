@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS deepseek_result_detail (
   type TEXT,
   url TEXT NOT NULL,
   title TEXT,
+  content TEXT,
   tag_count INTEGER NOT NULL DEFAULT 0,
   UNIQUE (company_credit_code, data_owner, url)
 );

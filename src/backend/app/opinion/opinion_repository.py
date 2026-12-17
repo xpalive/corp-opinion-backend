@@ -50,7 +50,12 @@ class CompanyOpinionRepository:
         return dict(row) if row else None
 
     async def get_result_by_company(
-        self, result_table: str, company_credit_code: str, data_owner: str, ai_provider: str
+        self,
+        company_credit_code: str,
+        data_owner: str,
+        ai_provider: str,
+        *,
+        result_table: str,
     ) -> dict | None:
         stmt = text(f"""
             SELECT * FROM {result_table}

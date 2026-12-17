@@ -97,16 +97,16 @@ class CompanyOpinionService:
 
         # 已搜索且未到下次更新时间，直接返回已有结果
         existing = await self.opinion_rep.get_result_by_company(
-            PROVIDER_TABLES[provider.name]["result"],
             company.company_credit_code,
             company.data_owner,
             provider.name,
+            result_table=PROVIDER_TABLES[provider.name]["result"],
         )
         if existing:
             next_update_time = existing["next_update_time"]
             if isinstance(next_update_time, str):
                 next_update_time = date.fromisoformat(str(next_update_time)[:10])
-            if date.today() <= next_update_time:
+            if date.today() < next_update_time:
                 return existing["id"]
 
         if param.prompt_id:

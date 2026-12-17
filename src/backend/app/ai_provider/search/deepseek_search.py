@@ -31,29 +31,27 @@ class DeepSeekSearcher:
 
         choice = data["choices"][0]
         message = choice["message"]
+        content_text = message.get("content") or ""
 
-        # annotations 按 url 去重，保留首次出现顺序
-        references = []
-        seen_urls: set[str] = set()
+        # annotations 按 url 去重，同一 url 仅保留第一条
+        references_by_url: dict[str, dict] = {}
         for annotation in message.get("annotations") or []:
             if annotation.get("type") != "url_citation":
                 continue
             citation = annotation.get("url_citation") or {}
             url = citation.get("url")
-            if not url or url in seen_urls:
+            if not url or url in references_by_url:
                 continue
-            seen_urls.add(url)
-            references.append(
-                {
-                    "type": annotation.get("type"),
-                    "url": url,
-                    "title": citation.get("title"),
-                }
-            )
+            references_by_url[url] = {
+                "type": annotation.get("type"),
+                "url": url,
+                "title": citation.get("title"),
+                "content": None,
+            }
 
         return SearchResult(
-            content=message["content"],
+            content=content_text,
             finish_reason=choice["finish_reason"],
             usage=json.dumps(data.get("usage", {}), ensure_ascii=False),
-            references=references,
+            references=list(references_by_url.values()),
         )

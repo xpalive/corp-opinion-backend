@@ -130,4 +130,5 @@ class DeepSeekResultDetailDB(BaseDB):
     type: Mapped[str | None] = mapped_column(nullable=True)
     url: Mapped[str]
     title: Mapped[str | None] = mapped_column(nullable=True)
+    content: Mapped[str | None] = mapped_column(nullable=True)
     tag_count: Mapped[int] = mapped_column(default=0)

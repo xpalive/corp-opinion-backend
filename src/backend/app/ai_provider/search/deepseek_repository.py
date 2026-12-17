@@ -17,6 +17,7 @@ class DeepSeekPersistRepository(BasePersistRepository):
             "type": ref.get("type"),
             "url": ref.get("url", ""),
             "title": ref.get("title"),
+            "content": ref.get("content"),
         }
 
     def _detail_update_fields(self, stmt) -> dict:
@@ -24,4 +25,5 @@ class DeepSeekPersistRepository(BasePersistRepository):
             "type": stmt.excluded.type,
             "url": stmt.excluded.url,
             "title": stmt.excluded.title,
+            "content": stmt.excluded.content,
         }
