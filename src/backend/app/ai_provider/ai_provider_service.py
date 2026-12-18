@@ -1,45 +1,74 @@
 from backend.app.ai_provider.ai_provider_model import AiProvider
 from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
-from backend.app.ai_provider.ai_provider_schema import (
-    AiProviderCreateParam,
-    AiProviderUpdateParam,
+from backend.app.ai_provider.provider_registry import (
+    get_provider_registry,
+    load_config_template,
 )
-from backend.utils.utils import orm_mapper
 
 
 class AiProviderService:
     def __init__(self, rep: AiProviderRepository):
         self.rep = rep
 
-    async def list_all(self) -> list[AiProvider]:
-        return orm_mapper.list_to_dto(objs=await self.rep.list_all(), dto_cls=AiProvider)
+    async def list_all(self, enabled_only: bool = False) -> list[AiProvider]:
+        rows = {row.ai_key: row for row in await self.rep.list_all()}
+        result = []
+        for index, (provider_key, definition) in enumerate(
+            get_provider_registry().items()
+        ):
+            row = rows.get(provider_key)
+            if not row:
+                row = await self.rep.add(
+                    ai_key=provider_key,
+                    ai_name=definition.name,
+                    icon="",
+                    config="{}",
+                    enabled=True,
+                    sort=0,
+                )
+            if enabled_only and not row.enabled:
+                continue
+            result.append(
+                (
+                    row.sort,
+                    index,
+                    AiProvider(
+                        id=row.id,
+                        ai_key=provider_key,
+                        ai_name=definition.name,
+                        icon=row.icon,
+                        config_template=load_config_template(
+                            definition.config_template_path
+                        ),
+                        config=row.config,
+                        enabled=row.enabled,
+                        sort=row.sort,
+                    ),
+                )
+            )
+        result.sort(key=lambda item: (item[0], item[1]))
+        return [item[2] for item in result]
 
-    async def create(self, param: AiProviderCreateParam) -> int:
-        if await self.rep.get_by_name(param.name):
-            raise ValueError("供应商名称已存在")
-        obj = await self.rep.add(
-            name=param.name,
-            icon=param.icon,
-            config_template="{}",
-            config="{}",
-            enabled=True,
-        )
-        return obj.id
-
-    async def update(self, id: int, param: AiProviderUpdateParam) -> None:
-        row = await self.rep.get_by_name(param.name)
-        if row and row.id != id:
-            raise ValueError("供应商名称已存在")
-        await self.rep.update(id, name=param.name, icon=param.icon)
-
-    async def update_template(self, id: int, config_template: str) -> None:
-        await self.rep.update(id, config_template=config_template)
+    async def _get_registered_provider(self, id: int):
+        row = await self.rep.get_by_id(id)
+        if not row:
+            raise ValueError("供应商不存在")
+        if row.ai_key not in get_provider_registry():
+            raise ValueError("不支持的供应商")
+        return row
 
     async def update_config(self, id: int, config: str) -> None:
+        await self._get_registered_provider(id)
         await self.rep.update(id, config=config)
 
     async def update_enabled(self, id: int, enabled: bool) -> None:
+        await self._get_registered_provider(id)
         await self.rep.update(id, enabled=enabled)
 
-    async def delete(self, id: int) -> None:
-        await self.rep.del_ai_provider(id)
+    async def update_icon(self, id: int, icon: str) -> None:
+        await self._get_registered_provider(id)
+        await self.rep.update(id, icon=icon)
+
+    async def update_sort(self, id: int, sort: int) -> None:
+        await self._get_registered_provider(id)
+        await self.rep.update(id, sort=sort)

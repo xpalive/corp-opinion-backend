@@ -2,7 +2,6 @@ import json
 
 import httpx
 
-from backend.app.ai_provider.search.deepseek_search import DeepSeekSearcher
 from backend.app.ai_provider.search.search_types import SearchResult
 
 
@@ -37,11 +36,3 @@ class QianfanSearcher:
             usage=json.dumps(data.get("usage", {}), ensure_ascii=False),
             references=data.get("references") or [],
         )
-
-
-def create_searcher(provider_name: str, config: dict):
-    if provider_name == "百度千帆":
-        return QianfanSearcher(config)
-    if provider_name == "深度求索":
-        return DeepSeekSearcher(config)
-    raise ValueError(f"不支持的搜索供应商：{provider_name}")

@@ -1,0 +1,25 @@
+{
+  "url": "https://api.deepseek.com/chat/completions", // url
+  "api_key": "your_api_key", // 密钥
+  "model": "deepseek-flash", // 模型 deepseek-flash / deepseek-v4-pro
+  "max_tokens": 393216, // 限制一次请求中模型生成 completion 的最大 token 数，取值范围为 1 到 384K（393216）
+  "response_format": {
+    "type": "text" // 指定模型必须输出的格式，必须是 text 或 json_object
+  },
+  "temperature": 0, // 采样温度，介于 0 和 2 之间
+  "top_p": 0.1, // 调节采样温度的替代方案，取值必须大于 0 且不超过 1
+  "thinking": {
+    "type": "enabled" // 控制思考模式与非思考模式的转换：enabled / disabled
+  },
+  "stream": false, // 流式数据
+  "tools": [
+    {
+      "type": "deepseek_web_search", // 联网工具，搜索
+      "name": "deepseek_web_search"
+    },
+    {
+      "type": "deepseek_read_url", // 联网工具，阅读
+      "name": "deepseek_read_url"
+    }
+  ]
+}

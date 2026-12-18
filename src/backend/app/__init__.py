@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from backend.app.ai_provider.ai_provider_router import router as ai_provider_router
+from backend.app.ai_provider.provider_registry import get_provider_registry
 from backend.app.company.company_router import router as company_router
 from backend.app.data_owner.data_owner_router import router as data_owner_router
 from backend.app.opinion.opinion_router import router as opinion_router
@@ -15,3 +16,6 @@ router.include_router(data_owner_router)
 router.include_router(opinion_router)
 router.include_router(prompt_router)
 router.include_router(tag_router)
+
+# 启动时加载供应商注册模块并校验重复注册
+get_provider_registry()

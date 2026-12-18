@@ -2,10 +2,12 @@ import json
 from datetime import date, timedelta
 
 from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
+from backend.app.ai_provider.provider_registry import (
+    get_provider_definition_by_name,
+    get_provider_registry,
+)
 from backend.app.ai_provider.search.base_repository import BasePersistRepository
-from backend.app.ai_provider.search.qianfan_search import create_searcher
 from backend.app.company.company_repository import CompanyRepository
-from backend.app.opinion.opinion_constants import PROVIDER_TABLES
 from backend.app.opinion.opinion_model import (
     OpinionCard,
     OpinionReference,
@@ -42,8 +44,8 @@ class CompanyOpinionService:
     async def paginated(
         self, query: OpinionQueryParam, page_info: PaginationParam
     ) -> PageData[OpinionCard]:
-        tables = PROVIDER_TABLES.get(query.ai_provider)
-        if not tables:
+        definition = get_provider_definition_by_name(query.ai_provider)
+        if not definition:
             return PageData(
                 items=[],
                 total=0,
@@ -52,9 +54,11 @@ class CompanyOpinionService:
                 total_pages=0,
             )
         rows = await self.opinion_rep.paginated(
-            tables["result"], query.data_owner, page_info
+            definition.result_table, query.data_owner, page_info
         )
-        total = await self.opinion_rep.count(tables["result"], query.data_owner)
+        total = await self.opinion_rep.count(
+            definition.result_table, query.data_owner
+        )
         return PageData(
             items=[OpinionCard(**row) for row in rows],
             total=total,
@@ -64,25 +68,29 @@ class CompanyOpinionService:
         )
 
     async def detail(self, param: OpinionDetailParam) -> OpinionResultDetail:
-        tables = PROVIDER_TABLES.get(param.ai_provider)
-        if not tables:
+        definition = get_provider_definition_by_name(param.ai_provider)
+        if not definition:
             raise ValueError("未配置该供应商的结果表")
-        result = await self.opinion_rep.get_result(tables["result"], param.result_id)
+        result = await self.opinion_rep.get_result(
+            definition.result_table, param.result_id
+        )
         if not result:
             raise ValueError("结果不存在")
         details = await self.opinion_rep.list_details(
-            tables["detail"], result["company_credit_code"], result["data_owner"]
+            definition.detail_table,
+            result["company_credit_code"],
+            result["data_owner"],
         )
         return OpinionResultDetail(
             **result, references=[OpinionReference(**row) for row in details]
         )
 
     async def delete_result(self, ai_provider: str, result_id: int) -> None:
-        tables = PROVIDER_TABLES.get(ai_provider)
-        if not tables:
+        definition = get_provider_definition_by_name(ai_provider)
+        if not definition:
             return
         await self.opinion_rep.delete_result(
-            tables["result"], tables["detail"], result_id
+            definition.result_table, definition.detail_table, result_id
         )
 
     async def search(self, param: OpinionSearchParam) -> int:
@@ -92,15 +100,16 @@ class CompanyOpinionService:
         provider = await self.provider_rep.get_by_id(param.provider_id)
         if not provider:
             raise ValueError("供应商不存在")
-        if provider.name not in PROVIDER_TABLES:
-            raise ValueError("未配置该供应商的结果表")
+        definition = get_provider_registry().get(provider.ai_key)
+        if not definition:
+            raise ValueError("不支持的搜索供应商")
 
         # 已搜索且未到下次更新时间，直接返回已有结果
         existing = await self.opinion_rep.get_result_by_company(
             company.company_credit_code,
             company.data_owner,
-            provider.name,
-            result_table=PROVIDER_TABLES[provider.name]["result"],
+            definition.name,
+            result_table=definition.result_table,
         )
         if existing:
             next_update_time = existing["next_update_time"]
@@ -123,7 +132,7 @@ class CompanyOpinionService:
         else:
             content = company.company_name
             role = "user"
-        searcher = create_searcher(provider.name, json.loads(provider.config))
+        searcher = definition.searcher_cls(json.loads(provider.config))
         search_result = await searcher.search(content, role)
 
         today = date.today()
@@ -135,11 +144,11 @@ class CompanyOpinionService:
             "finish_reason": search_result.finish_reason,
             "usage": search_result.usage,
             "data_owner": company.data_owner,
-            "ai_provider": provider.name,
+            "ai_provider": definition.name,
             "search_time": today,
             "next_update_time": today + timedelta(days=param.next_update_days),
         }
-        persist_rep = self.persist_repos.get(provider.name)
+        persist_rep = self.persist_repos.get(provider.ai_key)
         if not persist_rep:
             raise ValueError("未配置该供应商的持久化实现")
         details = [

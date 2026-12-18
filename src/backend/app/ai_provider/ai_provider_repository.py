@@ -1,4 +1,4 @@
-from sqlalchemy import delete, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.ai_provider.ai_provider_model import AiProviderDB
@@ -17,8 +17,8 @@ class AiProviderRepository:
         stmt = select(AiProviderDB).where(AiProviderDB.id == id)
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
-    async def get_by_name(self, name: str) -> AiProviderDB | None:
-        stmt = select(AiProviderDB).where(AiProviderDB.name == name)
+    async def get_by_key(self, key: str) -> AiProviderDB | None:
+        stmt = select(AiProviderDB).where(AiProviderDB.ai_key == key)
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
     async def add(self, **values) -> AiProviderDB:
@@ -31,8 +31,4 @@ class AiProviderRepository:
         await self.dbtrans.execute(
             update(AiProviderDB).where(AiProviderDB.id == id).values(**values)
         )
-        await self.dbtrans.commit()
-
-    async def del_ai_provider(self, id: int) -> None:
-        await self.dbtrans.execute(delete(AiProviderDB).where(AiProviderDB.id == id))
         await self.dbtrans.commit()

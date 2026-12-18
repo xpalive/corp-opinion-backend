@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     DATABASE_SOURCES: dict = {}
     
     TOKEN_SECRET_KEY: str
+
+    # AI搜索供应商默认配置模版根路径
+    AI_PROVIDER_CONFIG_ROOT: str
     
     DATABASE_ECHO: bool = True
     DATABASE_POOL_ECHO: bool = True

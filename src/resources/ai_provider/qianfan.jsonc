@@ -1,12 +1,12 @@
 {
   "url": "https://qianfan.baidubce.com/v2/ai_search/chat/completions", // url
-  "api_key": "xxx", // 密钥
+  "api_key": "your_api_key", // 密钥
   "search_source": "baidu_search_v2", // 使用的搜索引擎版本
   "model": "ernie-5.1", // 使用的模型名
   "search_recency_filter": "week", // 根据网页发布时间进行筛选 week:最近7天,month：最近30天,semiyear：最近180天,year：最近365天
   "stream": false, // 流式输出
-  "enable_deep_search": true, // 是否开启深搜索,开启，每种搜索类型最多返回100个搜索结果。不开启，每种搜索类型最多返回10个搜索结果。深搜索会产生10次以内的智能搜索生成服务调用
-  "enable_reasoning": true, // 是否开启深度思考，仅对DeepSeek-R1、文心X1模型生效，开启后，在总结前会进行模型推理和思考并输出相关内容。
+  "enable_deep_search": true, // 是否开启深搜索，开启后每种搜索类型最多返回100个搜索结果，不开启最多返回10个，深搜索会产生10次以内的智能搜索生成服务调用
+  "enable_reasoning": true, // 是否开启深度思考，仅对DeepSeek-R1、文心X1模型生效
   "temperature": 1e-10, // 较高的数值会使输出更加随机，而较低的数值会使其更加集中和确定。值范围：(0, 1]
   "top_p": 1e-10 // 影响输出文本的多样性，取值越大，生成文本的多样性越强。(0, 1]
 }
