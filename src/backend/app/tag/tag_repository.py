@@ -28,17 +28,48 @@ class TagRepository:
         )
         return list((await self.db.execute(stmt)).scalars().all())
 
+    async def get_by_id(
+        self, model: type[TagDB] | type[SubTagDB], id: int
+    ) -> TagDB | SubTagDB | None:
+        stmt = select(model).where(model.id == id)
+        return (await self.db.execute(stmt)).scalar_one_or_none()
+
+    async def find_neighbor(
+        self,
+        model: type[TagDB] | type[SubTagDB],
+        current: TagDB | SubTagDB,
+        direction: str,
+    ) -> TagDB | SubTagDB | None:
+        stmt = select(model)
+        if model is SubTagDB:
+            # 二级标签只在所属一级标签内排序
+            stmt = stmt.where(SubTagDB.tag_id == current.tag_id)
+        if direction == "up":
+            stmt = stmt.where(model.sort < current.sort).order_by(
+                model.sort.desc(), model.id.desc()
+            )
+        else:
+            stmt = stmt.where(model.sort > current.sort).order_by(
+                model.sort.asc(), model.id.asc()
+            )
+        return (await self.db.execute(stmt.limit(1))).scalar_one_or_none()
+
+    async def swap_sorts(
+        self, model: type[TagDB] | type[SubTagDB], first, second
+    ) -> None:
+        await self.dbtrans.execute(
+            update(model).where(model.id == first.id).values(sort=second.sort)
+        )
+        await self.dbtrans.execute(
+            update(model).where(model.id == second.id).values(sort=first.sort)
+        )
+        await self.dbtrans.commit()
+
     async def add(self, model: type[TagDB] | type[SubTagDB], **values):
         obj = model(**values)
         self.dbtrans.add(obj)
         await self.dbtrans.commit()
         return obj
-
-    async def save_sorts(self, model: type[TagDB] | type[SubTagDB], rows: list) -> None:
-        # 同层标签按当前顺序重新编号，避免排序值重复导致移动无效
-        payload = [{"id": row.id, "sort": index} for index, row in enumerate(rows)]
-        await self.dbtrans.execute(update(model), payload)
-        await self.dbtrans.commit()
 
     async def update(
         self,

@@ -67,14 +67,10 @@ class TagService:
         direction: Literal["up", "down"],
     ) -> None:
         model = TagDB if kind == "tag" else SubTagDB
-        rows = await self.rep.list_all(model)
-        if model is SubTagDB:
-            # 小标签只在所属大标签内排序
-            tag_id = next(row.tag_id for row in rows if row.id == id)
-            rows = [row for row in rows if row.tag_id == tag_id]
-        index = next(index for index, row in enumerate(rows) if row.id == id)
-        target = index - 1 if direction == "up" else index + 1
-        if not 0 <= target < len(rows):
+        current = await self.rep.get_by_id(model, id)
+        if not current:
             return
-        rows[index], rows[target] = rows[target], rows[index]
-        await self.rep.save_sorts(model, rows)
+        neighbor = await self.rep.find_neighbor(model, current, direction)
+        if not neighbor:
+            return
+        await self.rep.swap_sorts(model, current, neighbor)
