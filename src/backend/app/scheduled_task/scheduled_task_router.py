@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Path, Query
 from backend.app.scheduled_task import DependsScheduledTaskService
 from backend.app.scheduled_task.scheduled_task_model import (
     ScheduledTask,
+    TaskRuntime,
     TaskTypeOption,
 )
 from backend.app.scheduled_task.scheduled_task_schema import ScheduledTaskParam
@@ -64,3 +65,47 @@ async def delete(
 ) -> ResponseModel:
     await serv.delete(id)
     return response_base.success()
+
+
+@router.post("/{id}/start", summary="启动定时任务")
+async def start(
+    serv: DependsScheduledTaskService,
+    id: int = Path(..., description="任务主键ID"),
+) -> ResponseModel:
+    try:
+        await serv.start_task(id)
+        return response_base.success()
+    except ValueError as e:
+        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+
+
+@router.post("/{id}/stop", summary="停止定时任务")
+async def stop(
+    serv: DependsScheduledTaskService,
+    id: int = Path(..., description="任务主键ID"),
+) -> ResponseModel:
+    try:
+        await serv.stop_task(id)
+        return response_base.success()
+    except ValueError as e:
+        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+
+
+@router.post("/{id}/run", summary="手动触发任务立即执行一次")
+async def run_now(
+    serv: DependsScheduledTaskService,
+    id: int = Path(..., description="任务主键ID"),
+) -> ResponseModel:
+    try:
+        await serv.run_now(id)
+        return response_base.success()
+    except ValueError as e:
+        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+
+
+@router.get("/{id}/runtime", summary="获取任务运行快照")
+async def runtime(
+    serv: DependsScheduledTaskService,
+    id: int = Path(..., description="任务主键ID"),
+) -> ResponseSchemaModel[TaskRuntime]:
+    return response_base.success(data=await serv.runtime(id))

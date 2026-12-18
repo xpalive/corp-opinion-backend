@@ -1,5 +1,5 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from functools import lru_cache
 
 from pydantic import BaseModel
 
@@ -11,6 +11,7 @@ class TaskDefinition:
     key: str
     name: str
     config_model: type[BaseModel]
+    runner: Callable[..., Awaitable[None]] | None = None
 
 
 _TASK_REGISTRY: dict[str, TaskDefinition] = {}
@@ -23,11 +24,8 @@ def register_task(definition: TaskDefinition) -> None:
     _TASK_REGISTRY[definition.key] = definition
 
 
-@lru_cache(maxsize=1)
-def _load_task_modules() -> None:
+def get_task_registry() -> dict[str, TaskDefinition]:
+    # 延迟导入任务模块，由各模块自行调用 register_task 完成注册
     from backend.app.scheduled_task import tasks  # noqa: F401
 
-
-def get_task_registry() -> dict[str, TaskDefinition]:
-    _load_task_modules()
     return _TASK_REGISTRY
