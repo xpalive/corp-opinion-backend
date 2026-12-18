@@ -1,0 +1,7 @@
+-- Cron表达式表
+CREATE TABLE IF NOT EXISTS cron_expression (
+  id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  expression TEXT NOT NULL,
+  description TEXT NOT NULL,
+  sort INTEGER NOT NULL DEFAULT 0
+);
