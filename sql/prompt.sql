@@ -4,5 +4,6 @@ CREATE TABLE IF NOT EXISTS prompt (
   name TEXT NOT NULL,
   content TEXT NOT NULL,
   prompt_type TEXT NOT NULL,
-  data_owner TEXT
+  data_owner TEXT,
+  sort INTEGER NOT NULL DEFAULT 0
 );

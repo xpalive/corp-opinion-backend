@@ -13,7 +13,7 @@ class PromptRepository:
     async def paginated(self, page_info: PaginationParam) -> list[PromptDB]:
         stmt = (
             select(PromptDB)
-            .order_by(PromptDB.id.desc())
+            .order_by(PromptDB.sort, PromptDB.id)
             .offset(page_info.offset)
             .limit(page_info.limit)
         )
@@ -29,13 +29,39 @@ class PromptRepository:
             .where(
                 or_(PromptDB.data_owner == data_owner, PromptDB.data_owner.is_(None))
             )
-            .order_by(PromptDB.id)
+            .order_by(PromptDB.sort, PromptDB.id)
         )
         return list((await self.db.execute(stmt)).scalars().all())
 
     async def get_by_id(self, id: int) -> PromptDB | None:
         stmt = select(PromptDB).where(PromptDB.id == id)
         return (await self.db.execute(stmt)).scalar_one_or_none()
+
+    async def find_neighbor(self, current: PromptDB, direction: str) -> PromptDB | None:
+        stmt = select(PromptDB)
+        if direction == "up":
+            stmt = stmt.where(PromptDB.sort < current.sort).order_by(
+                PromptDB.sort.desc(), PromptDB.id.desc()
+            )
+        else:
+            stmt = stmt.where(PromptDB.sort > current.sort).order_by(
+                PromptDB.sort.asc(), PromptDB.id.asc()
+            )
+        return (await self.db.execute(stmt.limit(1))).scalar_one_or_none()
+
+    async def swap_sorts(self, first: PromptDB, second: PromptDB) -> None:
+        await self.dbtrans.execute(
+            update(PromptDB).where(PromptDB.id == first.id).values(sort=second.sort)
+        )
+        await self.dbtrans.execute(
+            update(PromptDB).where(PromptDB.id == second.id).values(sort=first.sort)
+        )
+        await self.dbtrans.commit()
+
+    async def max_sort(self) -> int:
+        stmt = select(func.max(PromptDB.sort))
+        value = (await self.db.execute(stmt)).scalar_one_or_none()
+        return value if value is not None else -1
 
     async def add(self, **values) -> PromptDB:
         obj = PromptDB(**values)

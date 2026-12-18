@@ -12,6 +12,7 @@ class Prompt(BaseModel):
     content: str = Field(description="提示词内容")
     prompt_type: str = Field(description="提示词类型")
     data_owner: str | None = Field(default=None, description="数据归属")
+    sort: int = Field(description="排序")
 
 
 class PromptDB(BaseDB):
@@ -21,3 +22,4 @@ class PromptDB(BaseDB):
     content: Mapped[str]
     prompt_type: Mapped[str]
     data_owner: Mapped[str | None] = mapped_column(nullable=True)
+    sort: Mapped[int] = mapped_column(default=0)

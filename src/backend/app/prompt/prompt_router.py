@@ -4,7 +4,7 @@ from fastapi import APIRouter, Body, Path, Query
 
 from backend.app.prompt import DependsPromptService
 from backend.app.prompt.prompt_model import Prompt
-from backend.app.prompt.prompt_schema import PromptParam
+from backend.app.prompt.prompt_schema import PromptMoveParam, PromptParam
 from backend.common.pagination import DependsPagination, PageData
 from backend.common.response_schema import (
     ResponseModel,
@@ -56,4 +56,13 @@ async def delete(
     id: int = Path(..., description="提示词主键ID"),
 ) -> ResponseModel:
     await serv.delete(id)
+    return response_base.success()
+
+
+@router.post("/move", summary="提示词排序")
+async def move(
+    serv: DependsPromptService,
+    param: Annotated[PromptMoveParam, Body()],
+) -> ResponseModel:
+    await serv.move(param.id, param.direction)
     return response_base.success()

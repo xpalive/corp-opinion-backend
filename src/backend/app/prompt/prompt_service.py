@@ -23,7 +23,8 @@ class PromptService:
         return orm_mapper.list_to_dto(objs=objs, dto_cls=Prompt)
 
     async def create(self, param: PromptParam) -> int:
-        obj = await self.rep.add(**param.model_dump())
+        sort = await self.rep.max_sort() + 1
+        obj = await self.rep.add(**param.model_dump(), sort=sort)
         return obj.id
 
     async def update(self, id: int, param: PromptParam) -> None:
@@ -31,6 +32,15 @@ class PromptService:
 
     async def delete(self, id: int) -> None:
         await self.rep.delete(id)
+
+    async def move(self, id: int, direction: str) -> None:
+        current = await self.rep.get_by_id(id)
+        if not current:
+            return
+        neighbor = await self.rep.find_neighbor(current, direction)
+        if not neighbor:
+            return
+        await self.rep.swap_sorts(current, neighbor)
 
     @staticmethod
     def replace_placeholders(content: str, params: list[str]) -> str:
