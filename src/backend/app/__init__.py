@@ -9,6 +9,10 @@ from backend.app.cron_expression.cron_expression_router import (
 from backend.app.data_owner.data_owner_router import router as data_owner_router
 from backend.app.opinion.opinion_router import router as opinion_router
 from backend.app.prompt.prompt_router import router as prompt_router
+from backend.app.scheduled_task.scheduled_task_router import (
+    router as scheduled_task_router,
+)
+from backend.app.scheduled_task.tasks.registry import get_task_registry
 from backend.app.tag.tag_router import router as tag_router
 
 router = APIRouter(prefix='')
@@ -19,7 +23,9 @@ router.include_router(cron_expression_router)
 router.include_router(data_owner_router)
 router.include_router(opinion_router)
 router.include_router(prompt_router)
+router.include_router(scheduled_task_router)
 router.include_router(tag_router)
 
 # 启动时加载供应商注册模块并校验重复注册
 get_provider_registry()
+get_task_registry()
