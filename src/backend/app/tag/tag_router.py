@@ -15,8 +15,11 @@ router = APIRouter(prefix="/tag", tags=["标签"])
 
 
 @router.get("/tree", summary="获取标签树")
-async def tree(serv: DependsTagService) -> ResponseSchemaModel[list[Tag]]:
-    return response_base.success(data=await serv.tree())
+async def tree(
+    serv: DependsTagService,
+    data_category: str | None = Query(None, description="数据分类"),
+) -> ResponseSchemaModel[list[Tag]]:
+    return response_base.success(data=await serv.tree(data_category))
 
 
 @router.get("/categories", summary="获取数据分类列表")

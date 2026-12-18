@@ -15,13 +15,23 @@ class TagService:
     def __init__(self, rep: TagRepository):
         self.rep = rep
 
-    async def tree(self) -> list[Tag]:
+    async def tree(self, data_category: str | None = None) -> list[Tag]:
         tags = await self.rep.list_all(TagDB)
         subs = await self.rep.list_all(SubTagDB)
         sub_map: dict[int, list[SubTag]] = defaultdict(list)
         for sub in subs:
             sub_map[sub.tag_id].append(SubTag(**orm_mapper.to_dict(sub)))
-        return [Tag(**orm_mapper.to_dict(tag), children=sub_map[tag.id]) for tag in tags]
+        keyword = (data_category or "").strip().lower()
+        result: list[Tag] = []
+        for tag in tags:
+            children = sub_map[tag.id]
+            if keyword and keyword not in tag.data_category.lower():
+                # 一级标签不匹配时，只保留数据分类匹配的二级标签
+                children = [s for s in children if keyword in s.data_category.lower()]
+                if not children:
+                    continue
+            result.append(Tag(**orm_mapper.to_dict(tag), children=children))
+        return result
 
     async def list_categories(self) -> list[str]:
         return await self.rep.list_categories()
