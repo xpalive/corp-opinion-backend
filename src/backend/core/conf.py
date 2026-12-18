@@ -22,13 +22,13 @@ class Settings(BaseSettings):
     ENVIRONMENT: str
     # Database
     DATABASE_TYPE: str
-    DATABASE_DRIVERNAME: str
-    DATABASE_URL: str
+    DATABASE_DRIVERNAME: str = 'postgresql+asyncpg'
+    DATABASE_URL: str | None = None
     DATABASE_HOST: str
     DATABASE_PORT: int
     DATABASE_USER: str
     DATABASE_PASSWORD: str
-    DATABASE_SCHEMA: str | None = None
+    DATABASE_SCHEMA: str
     
     DATABASE_SOURCES: dict = {}
     

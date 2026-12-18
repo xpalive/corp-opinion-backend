@@ -1,7 +1,7 @@
 # company_repository.py
 
 from sqlalchemy import CursorResult, bindparam, delete, func, select, update
-from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.company.company_model import CompanyDB
