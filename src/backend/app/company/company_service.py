@@ -5,7 +5,7 @@ from fastapi import UploadFile
 
 from backend.app.company.company_model import Company, CompanyDB
 from backend.app.company.company_repository import CompanyRepository
-from backend.app.company.company_schema import CompanyQueryParam
+from backend.app.company.company_schema import CompanyParam, CompanyQueryParam
 from backend.common.pagination import PageData, PaginationParam
 from backend.utils.utils import orm_mapper, page_mapper
 
@@ -55,6 +55,16 @@ class CompanyService:
         
     async def del_company(self, id: int) -> int:
         return await self.rep.del_company(id)
+
+    async def batch_delete(self, ids: list[int]) -> int:
+        return await self.rep.del_companies(ids)
+
+    async def create(self, param: CompanyParam) -> int:
+        obj = await self.rep.add(**param.model_dump())
+        return obj.id
+
+    async def update(self, id: int, param: CompanyParam) -> None:
+        await self.rep.update(id, **param.model_dump())
 
     async def paginated(
         self, query: CompanyQueryParam, page_info: PaginationParam

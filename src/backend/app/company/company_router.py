@@ -9,9 +9,18 @@ from backend.app.company import (
     DependsCompanyService,
 )
 from backend.app.company.company_model import Company
-from backend.app.company.company_schema import CompanyQueryParam
+from backend.app.company.company_schema import (
+    CompanyBatchDeleteParam,
+    CompanyParam,
+    CompanyQueryParam,
+)
 from backend.common.pagination import DependsPagination, PageData
-from backend.common.response_schema import ResponseSchemaModel, response_base
+from backend.common.response_code import CustomResponse
+from backend.common.response_schema import (
+    ResponseModel,
+    ResponseSchemaModel,
+    response_base,
+)
 
 router = APIRouter(prefix="/company", tags=["企业"])
 
@@ -26,6 +35,32 @@ async def paginated(
 ) -> ResponseSchemaModel[PageData[Company]]:
     page: PageData[Company] = await serv.paginated(query=query, page_info=page_info)
     return response_base.success(data=page)
+
+
+@router.post("", summary="新增企业")
+async def create(
+    serv: DependsCompanyService,
+    param: Annotated[CompanyParam, Body()],
+) -> ResponseSchemaModel[int]:
+    return response_base.success(data=await serv.create(param))
+
+
+@router.put("/{id}", summary="修改企业")
+async def update(
+    serv: DependsCompanyService,
+    param: Annotated[CompanyParam, Body()],
+    id: int = Path(..., description="企业主键ID"),
+) -> ResponseModel:
+    await serv.update(id, param)
+    return response_base.success()
+
+
+@router.post("/batch_delete", summary="批量删除企业")
+async def batch_delete(
+    serv: DependsCompanyService,
+    param: Annotated[CompanyBatchDeleteParam, Body()],
+) -> ResponseSchemaModel[int]:
+    return response_base.success(data=await serv.batch_delete(param.ids))
 
 
 @router.delete("/{id}", summary="删除企业")
@@ -43,17 +78,23 @@ async def del_company(
 async def upload(
     serv: DependsCompanyService,
     file: Annotated[UploadFile, File(...)],
-    data_owner: Annotated[str, Form(description="备注")],
-) -> ResponseSchemaModel[int]:
+    data_owner: Annotated[str, Form(description="数据归属")] = "",
+) -> ResponseModel:
     try:
+        if not data_owner.strip():
+            return response_base.fail(res=CustomResponse(code=400, msg="请选择数据归属"))
         data = serv.parse_company_excel(file)
         if not data:
-            return response_base.fail(msg="没有读到有效数据")
+            return response_base.fail(
+                res=CustomResponse(code=400, msg="没有读到有效数据")
+            )
         await serv.batch_insert_company(data, data_owner)
         return response_base.success(data=len(data))
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
-        return response_base.fail(data=f"导入失败：{str(e)}")
+        return response_base.fail(
+            res=CustomResponse(code=400, msg=f"导入失败：{str(e)}")
+        )
 
 
 @router.post("/download")

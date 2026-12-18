@@ -1,6 +1,6 @@
 # company_repository.py
 
-from sqlalchemy import CursorResult, bindparam, delete, func, select
+from sqlalchemy import CursorResult, bindparam, delete, func, select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +18,18 @@ class CompanyRepository:
         stmt = select(CompanyDB).where(CompanyDB.id == id)
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
+    async def add(self, **values) -> CompanyDB:
+        obj = CompanyDB(**values)
+        self.dbtrans.add(obj)
+        await self.dbtrans.commit()
+        return obj
+
+    async def update(self, id: int, **values) -> None:
+        await self.dbtrans.execute(
+            update(CompanyDB).where(CompanyDB.id == id).values(**values)
+        )
+        await self.dbtrans.commit()
+
     async def del_company(self, id: int) -> int:
         stmt = delete(CompanyDB).where(CompanyDB.id == id)
         res = await self.dbtrans.execute(stmt)
@@ -25,6 +37,14 @@ class CompanyRepository:
         if isinstance(res, CursorResult):
             return res.rowcount
         return 0
+
+    async def del_companies(self, ids: list[int]) -> int:
+        if not ids:
+            return 0
+        stmt = delete(CompanyDB).where(CompanyDB.id.in_(ids))
+        await self.dbtrans.execute(stmt)
+        await self.dbtrans.commit()
+        return len(ids)
 
     async def paginated(
         self, query: CompanyQueryParam, page_info: PaginationParam
