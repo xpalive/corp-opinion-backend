@@ -5,7 +5,7 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "FastAPI Debug",
+            "name": "FastAPI Debug (prod)",
             "type": "debugpy",
             "request": "launch",
             "module": "uvicorn",
@@ -16,7 +16,27 @@
                 // "--reload"
             ],
             "cwd": "${workspaceFolder}",
-            "envFile": "${workspaceFolder}/.env",
+            "env": {
+                // 相对路径会基于 src/backend/ 解析，也可以写绝对路径
+                "ENV_FILE": ".env.prod"
+            },
+            "justMyCode": true
+        },
+        {
+            "name": "FastAPI Debug (dev)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "uvicorn",
+            "args": [
+                "backend.main:app",
+                "--host", "127.0.0.1",
+                "--port", "8000",
+                // "--reload"
+            ],
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "ENV_FILE": ".env"
+            },
             "justMyCode": true
         }
     ]

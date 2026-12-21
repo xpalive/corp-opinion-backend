@@ -1,3 +1,4 @@
+import os
 import shutil
 
 from pydantic_settings import (
@@ -44,6 +45,9 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """获取全局配置单例"""
     if not ENV_FILE_PATH.exists():
+        # 通过 ENV_FILE 显式指定了配置文件却不存在时直接报错，避免静默回退到示例配置
+        if os.getenv("ENV_FILE"):
+            raise FileNotFoundError(f"指定的环境变量文件不存在：{ENV_FILE_PATH}")
         shutil.copy(ENV_EXAMPLE_FILE_PATH, ENV_FILE_PATH)
     return Settings.settings_cached()
 
