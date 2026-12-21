@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Path, Query
+from fastapi import APIRouter, Body, Path
 
 from backend.app.opinion import DependsCompanyOpinionService
 from backend.app.opinion.opinion_model import OpinionCard
@@ -44,10 +44,9 @@ async def detail(
 @router.delete("/result/{id}", summary="删除企业舆情结果")
 async def delete_result(
     serv: DependsCompanyOpinionService,
-    ai_provider: str = Query(..., description="AI搜索供应商"),
     id: int = Path(..., description="结果主键ID"),
 ) -> ResponseModel:
-    await serv.delete_result(ai_provider, id)
+    await serv.delete_result(id)
     return response_base.success()
 
 

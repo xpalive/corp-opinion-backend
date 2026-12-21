@@ -10,8 +10,6 @@ register_provider(
         key="deepseek",
         name="深度求索",
         config_template_path="deepseek.jsonc",
-        result_table="deepseek_result",
-        detail_table="deepseek_result_detail",
         searcher_cls=DeepSeekSearcher,
         persist_repo_cls=DeepSeekPersistRepository,
     ),

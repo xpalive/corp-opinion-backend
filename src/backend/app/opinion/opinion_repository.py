@@ -5,22 +5,21 @@ from backend.common.pagination import PaginationParam
 
 
 class CompanyOpinionRepository:
-    """企业舆情查询与删除，结果表由供应商常量映射决定"""
+    """企业舆情查询与删除（所有供应商共用 opinion_result / opinion_result_detail 表）"""
 
     def __init__(self, db: AsyncSession, dbtrans: AsyncSession):
         self.db = db
         self.dbtrans = dbtrans
 
     async def paginated(
-        self, result_table: str, data_owner: str, page_info: PaginationParam
+        self, data_owner: str, ai_provider: str, page_info: PaginationParam
     ) -> list[dict]:
-        stmt = text(f"""
-            SELECT r.id, r.company_id, r.company_name, r.company_credit_code,
-                   r.data_owner, r.ai_provider, r.search_time, r.next_update_time
-            FROM {result_table} r
-            INNER JOIN company c ON c.id = r.company_id
-            WHERE c.data_owner = :data_owner
-            ORDER BY r.search_time DESC, r.id DESC
+        stmt = text("""
+            SELECT id, company_id, company_name, company_credit_code,
+                   data_owner, ai_provider, search_time, next_update_time
+            FROM opinion_result
+            WHERE data_owner = :data_owner AND ai_provider = :ai_provider
+            ORDER BY search_time DESC, id DESC
             LIMIT :limit OFFSET :offset
         """)
         rows = (
@@ -28,6 +27,7 @@ class CompanyOpinionRepository:
                 stmt,
                 {
                     "data_owner": data_owner,
+                    "ai_provider": ai_provider,
                     "limit": page_info.limit,
                     "offset": page_info.offset,
                 },
@@ -35,17 +35,20 @@ class CompanyOpinionRepository:
         ).mappings().all()
         return [dict(row) for row in rows]
 
-    async def count(self, result_table: str, data_owner: str) -> int:
-        stmt = text(f"""
+    async def count(self, data_owner: str, ai_provider: str) -> int:
+        stmt = text("""
             SELECT COUNT(*)
-            FROM {result_table} r
-            INNER JOIN company c ON c.id = r.company_id
-            WHERE c.data_owner = :data_owner
+            FROM opinion_result
+            WHERE data_owner = :data_owner AND ai_provider = :ai_provider
         """)
-        return (await self.db.execute(stmt, {"data_owner": data_owner})).scalar_one()
+        return (
+            await self.db.execute(
+                stmt, {"data_owner": data_owner, "ai_provider": ai_provider}
+            )
+        ).scalar_one()
 
-    async def get_result(self, result_table: str, id: int) -> dict | None:
-        stmt = text(f"SELECT * FROM {result_table} WHERE id = :id")
+    async def get_result(self, id: int) -> dict | None:
+        stmt = text("SELECT * FROM opinion_result WHERE id = :id")
         row = (await self.db.execute(stmt, {"id": id})).mappings().first()
         return dict(row) if row else None
 
@@ -54,11 +57,9 @@ class CompanyOpinionRepository:
         company_credit_code: str,
         data_owner: str,
         ai_provider: str,
-        *,
-        result_table: str,
     ) -> dict | None:
-        stmt = text(f"""
-            SELECT * FROM {result_table}
+        stmt = text("""
+            SELECT * FROM opinion_result
             WHERE company_credit_code = :company_credit_code
               AND data_owner = :data_owner
               AND ai_provider = :ai_provider
@@ -75,44 +76,23 @@ class CompanyOpinionRepository:
         ).mappings().first()
         return dict(row) if row else None
 
-    async def list_details(
-        self, detail_table: str, company_credit_code: str, data_owner: str
-    ) -> list[dict]:
-        stmt = text(f"""
-            SELECT * FROM {detail_table}
-            WHERE company_credit_code = :company_credit_code
-              AND data_owner = :data_owner
+    async def list_details(self, result_id: int) -> list[dict]:
+        stmt = text("""
+            SELECT * FROM opinion_result_detail
+            WHERE result_id = :result_id
             ORDER BY id
         """)
         rows = (
-            await self.db.execute(
-                stmt,
-                {"company_credit_code": company_credit_code, "data_owner": data_owner},
-            )
+            await self.db.execute(stmt, {"result_id": result_id})
         ).mappings().all()
         return [dict(row) for row in rows]
 
-    async def delete_result(
-        self, result_table: str, detail_table: str, id: int
-    ) -> None:
-        # 先按结果表的信用代码 + 数据归属删除详情，再删除结果
-        stmt = text(
-            f"SELECT company_credit_code, data_owner FROM {result_table} WHERE id = :id"
-        )
-        row = (await self.dbtrans.execute(stmt, {"id": id})).mappings().first()
-        if not row:
-            return
+    async def delete_result(self, id: int) -> None:
         await self.dbtrans.execute(
-            text(
-                f"DELETE FROM {detail_table} "
-                "WHERE company_credit_code = :company_credit_code AND data_owner = :data_owner"
-            ),
-            {
-                "company_credit_code": row["company_credit_code"],
-                "data_owner": row["data_owner"],
-            },
+            text("DELETE FROM opinion_result_detail WHERE result_id = :id"),
+            {"id": id},
         )
         await self.dbtrans.execute(
-            text(f"DELETE FROM {result_table} WHERE id = :id"), {"id": id}
+            text("DELETE FROM opinion_result WHERE id = :id"), {"id": id}
         )
         await self.dbtrans.commit()

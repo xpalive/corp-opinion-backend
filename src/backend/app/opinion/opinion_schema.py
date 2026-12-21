@@ -12,7 +12,6 @@ class OpinionDetailParam(BaseModel):
     """企业舆情结果详情查询参数"""
 
     result_id: int = Field(description="结果主键")
-    ai_provider: str = Field(description="AI搜索供应商")
 
 
 class OpinionSearchParam(BaseModel):

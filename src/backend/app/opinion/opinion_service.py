@@ -57,11 +57,9 @@ class CompanyOpinionService:
                 total_pages=0,
             )
         rows = await self.opinion_rep.paginated(
-            definition.result_table, query.data_owner, page_info
+            query.data_owner, query.ai_provider, page_info
         )
-        total = await self.opinion_rep.count(
-            definition.result_table, query.data_owner
-        )
+        total = await self.opinion_rep.count(query.data_owner, query.ai_provider)
         return PageData(
             items=[OpinionCard(**row) for row in rows],
             total=total,
@@ -71,19 +69,10 @@ class CompanyOpinionService:
         )
 
     async def detail(self, param: OpinionDetailParam) -> OpinionResultDetail:
-        definition = get_provider_definition_by_name(param.ai_provider)
-        if not definition:
-            raise ValueError("未配置该供应商的结果表")
-        result = await self.opinion_rep.get_result(
-            definition.result_table, param.result_id
-        )
+        result = await self.opinion_rep.get_result(param.result_id)
         if not result:
             raise ValueError("结果不存在")
-        details = await self.opinion_rep.list_details(
-            definition.detail_table,
-            result["company_credit_code"],
-            result["data_owner"],
-        )
+        details = await self.opinion_rep.list_details(param.result_id)
         prompt = await self.render_prompt(
             result["company_name"], result.get("keyword"), result.get("prompt_id")
         )
@@ -93,13 +82,8 @@ class CompanyOpinionService:
             references=[OpinionReference(**row) for row in details],
         )
 
-    async def delete_result(self, ai_provider: str, result_id: int) -> None:
-        definition = get_provider_definition_by_name(ai_provider)
-        if not definition:
-            return
-        await self.opinion_rep.delete_result(
-            definition.result_table, definition.detail_table, result_id
-        )
+    async def delete_result(self, result_id: int) -> None:
+        await self.opinion_rep.delete_result(result_id)
 
     async def _resolve_keyword_names(self, keyword: str | None) -> str | None:
         """关键词选项（数据分类）转换为下属二级标签名称"""
@@ -139,7 +123,6 @@ class CompanyOpinionService:
             company.company_credit_code,
             company.data_owner,
             definition.name,
-            result_table=definition.result_table,
         )
         if existing and not param.force:
             next_update_time = existing["next_update_time"]
@@ -186,9 +169,6 @@ class CompanyOpinionService:
         if not persist_rep:
             raise ValueError("未配置该供应商的持久化实现")
         details = [
-            persist_rep.build_detail(
-                company.company_credit_code, company.data_owner, ref
-            )
-            for ref in search_result.references
+            persist_rep.build_detail(ref) for ref in search_result.references
         ]
         return await persist_rep.save(result, details)

@@ -10,8 +10,6 @@ register_provider(
         key="qianfan",
         name="百度千帆",
         config_template_path="qianfan.jsonc",
-        result_table="qianfan_result",
-        detail_table="qianfan_result_detail",
         searcher_cls=QianfanSearcher,
         persist_repo_cls=QianfanPersistRepository,
     ),

@@ -12,8 +12,6 @@ class ProviderDefinition:
     key: str
     name: str
     config_template_path: str
-    result_table: str
-    detail_table: str
     searcher_cls: type
     persist_repo_cls: type
 

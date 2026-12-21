@@ -1,7 +1,8 @@
 from datetime import date
 
 from pydantic import BaseModel, Field
-from sqlalchemy import Index, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.common.base_model import BaseDB
@@ -51,12 +52,19 @@ class OpinionResultDetail(OpinionCard):
     references: list[OpinionReference] = Field(default_factory=list, description="结果详情列表")
 
 
-class QianfanResultDB(BaseDB):
-    __tablename__ = "qianfan_result"
+class OpinionResultDB(BaseDB):
+    """企业舆情结果表（所有供应商共用）"""
+
+    __tablename__ = "opinion_result"
     __table_args__ = (
         UniqueConstraint(
-            "company_credit_code", "data_owner", name="uq_qianfan_result_company_owner"
+            "company_credit_code",
+            "data_owner",
+            "ai_provider",
+            name="uq_opinion_result_company_owner_provider",
         ),
+        Index("idx_opinion_result_owner_provider", "data_owner", "ai_provider"),
+        Index("idx_opinion_result_company", "company_id"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     company_id: Mapped[int]
@@ -73,71 +81,29 @@ class QianfanResultDB(BaseDB):
     prompt_id: Mapped[int | None] = mapped_column(nullable=True)
 
 
-class QianfanResultDetailDB(BaseDB):
-    __tablename__ = "qianfan_result_detail"
+class OpinionResultDetailDB(BaseDB):
+    """企业舆情结果详情表（所有供应商共用，供应商个性化字段放可空列或 extra）"""
+
+    __tablename__ = "opinion_result_detail"
     __table_args__ = (
-        UniqueConstraint(
-            "company_credit_code",
-            "data_owner",
-            "url",
-            name="uq_qianfan_detail_company_owner_url",
-        ),
-        Index("idx_qianfan_result_detail_url", "url"),
+        UniqueConstraint("result_id", "url", name="uq_opinion_detail_result_url"),
+        Index("idx_opinion_result_detail_url", "url"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
-    company_credit_code: Mapped[str]
-    data_owner: Mapped[str]
+    result_id: Mapped[int] = mapped_column(
+        ForeignKey("opinion_result.id", ondelete="CASCADE")
+    )
+    url: Mapped[str]
     content: Mapped[str | None] = mapped_column(nullable=True)
     date: Mapped[str | None] = mapped_column(nullable=True)
     icon: Mapped[str | None] = mapped_column(nullable=True)
     image: Mapped[str | None] = mapped_column(nullable=True)
     title: Mapped[str | None] = mapped_column(nullable=True)
     type: Mapped[str | None] = mapped_column(nullable=True)
-    url: Mapped[str]
     video: Mapped[str | None] = mapped_column(nullable=True)
     web_anchor: Mapped[str | None] = mapped_column(nullable=True)
     website: Mapped[str | None] = mapped_column(nullable=True)
     tag_count: Mapped[int] = mapped_column(default=0)
-
-
-class DeepSeekResultDB(BaseDB):
-    __tablename__ = "deepseek_result"
-    __table_args__ = (
-        UniqueConstraint(
-            "company_credit_code", "data_owner", name="uq_deepseek_result_company_owner"
-        ),
+    extra: Mapped[dict] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
     )
-    id: Mapped[int] = mapped_column(primary_key=True)
-    company_id: Mapped[int]
-    company_name: Mapped[str]
-    company_credit_code: Mapped[str]
-    content: Mapped[str]
-    finish_reason: Mapped[str]
-    usage: Mapped[str]
-    data_owner: Mapped[str]
-    ai_provider: Mapped[str]
-    search_time: Mapped[date]
-    next_update_time: Mapped[date]
-    keyword: Mapped[str | None] = mapped_column(nullable=True)
-    prompt_id: Mapped[int | None] = mapped_column(nullable=True)
-
-
-class DeepSeekResultDetailDB(BaseDB):
-    __tablename__ = "deepseek_result_detail"
-    __table_args__ = (
-        UniqueConstraint(
-            "company_credit_code",
-            "data_owner",
-            "url",
-            name="uq_deepseek_detail_company_owner_url",
-        ),
-        Index("idx_deepseek_result_detail_url", "url"),
-    )
-    id: Mapped[int] = mapped_column(primary_key=True)
-    company_credit_code: Mapped[str]
-    data_owner: Mapped[str]
-    type: Mapped[str | None] = mapped_column(nullable=True)
-    url: Mapped[str]
-    title: Mapped[str | None] = mapped_column(nullable=True)
-    content: Mapped[str | None] = mapped_column(nullable=True)
-    tag_count: Mapped[int] = mapped_column(default=0)
