@@ -84,8 +84,13 @@ class CompanyOpinionService:
             result["company_credit_code"],
             result["data_owner"],
         )
+        prompt = await self.render_prompt(
+            result["company_name"], result.get("keyword"), result.get("prompt_id")
+        )
         return OpinionResultDetail(
-            **result, references=[OpinionReference(**row) for row in details]
+            **result,
+            prompt=prompt,
+            references=[OpinionReference(**row) for row in details],
         )
 
     async def delete_result(self, ai_provider: str, result_id: int) -> None:
@@ -95,6 +100,28 @@ class CompanyOpinionService:
         await self.opinion_rep.delete_result(
             definition.result_table, definition.detail_table, result_id
         )
+
+    async def _resolve_keyword_names(self, keyword: str | None) -> str | None:
+        """关键词选项（数据分类）转换为下属二级标签名称"""
+        if not keyword:
+            return None
+        sub_tags = await self.tag_rep.list_sub_tags_by_category(keyword)
+        return ",".join(tag.name for tag in sub_tags) or None
+
+    async def render_prompt(
+        self, company_name: str, keyword: str | None, prompt_id: int | None
+    ) -> str | None:
+        """根据企业名称、关键词选项、提示词主键还原搜索时传入的提示词"""
+        if not prompt_id:
+            return company_name
+        prompt = await self.prompt_rep.get_by_id(prompt_id)
+        if not prompt:
+            return None
+        placeholders = [company_name]
+        keyword_names = await self._resolve_keyword_names(keyword)
+        if keyword_names:
+            placeholders.append(keyword_names)
+        return PromptService.replace_placeholders(prompt.content, placeholders)
 
     async def search(self, param: OpinionSearchParam) -> int:
         company = await self.company_rep.get_by_id(param.company_id)
@@ -121,11 +148,7 @@ class CompanyOpinionService:
             if date.today() < next_update_time:
                 return existing["id"]
 
-        # keyword 传的是关键词选项（数据分类），转换为下属二级标签名称
-        keyword_names: str | None = None
-        if param.keyword:
-            sub_tags = await self.tag_rep.list_sub_tags_by_category(param.keyword)
-            keyword_names = ",".join(tag.name for tag in sub_tags) or None
+        keyword_names = await self._resolve_keyword_names(param.keyword)
 
         if param.prompt_id:
             prompt = await self.prompt_rep.get_by_id(param.prompt_id)

@@ -45,6 +45,9 @@ class OpinionResultDetail(OpinionCard):
     usage: str = Field(description="token使用情况")
     keyword: str | None = Field(default=None, description="搜索时选择的关键词选项")
     prompt_id: int | None = Field(default=None, description="搜索时使用的提示词主键")
+    prompt: str | None = Field(
+        default=None, description="搜索时使用的提示词内容（按企业名称、关键词、提示词还原）"
+    )
     references: list[OpinionReference] = Field(default_factory=list, description="结果详情列表")
 
 
