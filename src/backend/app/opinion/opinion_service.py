@@ -21,6 +21,7 @@ from backend.app.opinion.opinion_schema import (
 )
 from backend.app.prompt.prompt_repository import PromptRepository
 from backend.app.prompt.prompt_service import PromptService
+from backend.app.tag.tag_repository import TagRepository
 from backend.common.pagination import PageData, PaginationParam
 
 
@@ -34,12 +35,14 @@ class CompanyOpinionService:
         prompt_rep: PromptRepository,
         opinion_rep: CompanyOpinionRepository,
         persist_repos: dict[str, BasePersistRepository],
+        tag_rep: TagRepository,
     ):
         self.company_rep = company_rep
         self.provider_rep = provider_rep
         self.prompt_rep = prompt_rep
         self.opinion_rep = opinion_rep
         self.persist_repos = persist_repos
+        self.tag_rep = tag_rep
 
     async def paginated(
         self, query: OpinionQueryParam, page_info: PaginationParam
@@ -118,13 +121,19 @@ class CompanyOpinionService:
             if date.today() < next_update_time:
                 return existing["id"]
 
+        # keyword 传的是关键词选项（数据分类），转换为下属二级标签名称
+        keyword_names: str | None = None
+        if param.keyword:
+            sub_tags = await self.tag_rep.list_sub_tags_by_category(param.keyword)
+            keyword_names = ",".join(tag.name for tag in sub_tags) or None
+
         if param.prompt_id:
             prompt = await self.prompt_rep.get_by_id(param.prompt_id)
             if not prompt:
                 raise ValueError("提示词不存在")
             placeholders = [company.company_name]
-            if param.keyword:
-                placeholders.append(param.keyword)
+            if keyword_names:
+                placeholders.append(keyword_names)
             content = PromptService.replace_placeholders(
                 prompt.content, placeholders
             )
@@ -147,6 +156,8 @@ class CompanyOpinionService:
             "ai_provider": definition.name,
             "search_time": today,
             "next_update_time": today + timedelta(days=param.next_update_days),
+            "keyword": param.keyword,
+            "prompt_id": param.prompt_id,
         }
         persist_rep = self.persist_repos.get(provider.ai_key)
         if not persist_rep:

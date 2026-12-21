@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS qianfan_result (
   ai_provider TEXT NOT NULL,
   search_time DATE NOT NULL,
   next_update_time DATE NOT NULL,
+  keyword TEXT,
+  prompt_id INTEGER,
   UNIQUE (company_credit_code, data_owner)
 );
 
@@ -49,6 +51,8 @@ CREATE TABLE IF NOT EXISTS deepseek_result (
   ai_provider TEXT NOT NULL,
   search_time DATE NOT NULL,
   next_update_time DATE NOT NULL,
+  keyword TEXT,
+  prompt_id INTEGER,
   UNIQUE (company_credit_code, data_owner)
 );
 

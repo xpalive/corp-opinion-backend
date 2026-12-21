@@ -9,6 +9,7 @@ from backend.app.company.company_repository import CompanyRepository
 from backend.app.opinion.opinion_repository import CompanyOpinionRepository
 from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.app.prompt.prompt_repository import PromptRepository
+from backend.app.tag.tag_repository import TagRepository
 from backend.database.db import get_db, get_db_transaction
 
 
@@ -21,6 +22,7 @@ async def get_company_opinion_serv(
         provider_rep=AiProviderRepository(db=db, dbtrans=dbtrans),
         prompt_rep=PromptRepository(db=db, dbtrans=dbtrans),
         opinion_rep=CompanyOpinionRepository(db=db, dbtrans=dbtrans),
+        tag_rep=TagRepository(db=db, dbtrans=dbtrans),
         persist_repos={
             definition.key: definition.persist_repo_cls(dbtrans=dbtrans)
             for definition in get_provider_registry().values()

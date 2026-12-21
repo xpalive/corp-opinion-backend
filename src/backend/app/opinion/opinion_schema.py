@@ -21,6 +21,6 @@ class OpinionSearchParam(BaseModel):
     company_id: int = Field(description="企业主键")
     provider_id: int = Field(description="供应商主键")
     prompt_id: int | None = Field(default=None, description="提示词主键，不传时直接使用企业名称搜索")
-    keyword: str | None = Field(default=None, description="关键词")
+    keyword: str | None = Field(default=None, description="关键词选项（数据分类），由后端转换为下属二级标签名称后代入提示词")
     next_update_days: int = Field(default=7, description="下次更新时间距今天数")
     force: bool = Field(default=False, description="是否强制搜索，忽略下次更新时间")

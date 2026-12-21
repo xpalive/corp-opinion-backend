@@ -43,6 +43,8 @@ class OpinionResultDetail(OpinionCard):
     content: str = Field(description="返回内容")
     finish_reason: str = Field(description="结束原因")
     usage: str = Field(description="token使用情况")
+    keyword: str | None = Field(default=None, description="搜索时选择的关键词选项")
+    prompt_id: int | None = Field(default=None, description="搜索时使用的提示词主键")
     references: list[OpinionReference] = Field(default_factory=list, description="结果详情列表")
 
 
@@ -64,6 +66,8 @@ class QianfanResultDB(BaseDB):
     ai_provider: Mapped[str]
     search_time: Mapped[date]
     next_update_time: Mapped[date]
+    keyword: Mapped[str | None] = mapped_column(nullable=True)
+    prompt_id: Mapped[int | None] = mapped_column(nullable=True)
 
 
 class QianfanResultDetailDB(BaseDB):
@@ -111,6 +115,8 @@ class DeepSeekResultDB(BaseDB):
     ai_provider: Mapped[str]
     search_time: Mapped[date]
     next_update_time: Mapped[date]
+    keyword: Mapped[str | None] = mapped_column(nullable=True)
+    prompt_id: Mapped[int | None] = mapped_column(nullable=True)
 
 
 class DeepSeekResultDetailDB(BaseDB):

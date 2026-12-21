@@ -37,6 +37,8 @@ class BasePersistRepository(ABC):
                 "ai_provider": result_stmt.excluded.ai_provider,
                 "search_time": result_stmt.excluded.search_time,
                 "next_update_time": result_stmt.excluded.next_update_time,
+                "keyword": result_stmt.excluded.keyword,
+                "prompt_id": result_stmt.excluded.prompt_id,
             },
         )
         await self.dbtrans.execute(result_stmt)

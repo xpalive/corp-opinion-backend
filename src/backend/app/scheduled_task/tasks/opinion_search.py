@@ -53,6 +53,7 @@ async def run_opinion_search(
             definition.key: definition.persist_repo_cls(dbtrans=ctx.dbtrans)
             for definition in get_provider_registry().values()
         },
+        tag_rep=tag_rep,
     )
     total = len(companies)
     for index, company in enumerate(companies, start=1):
@@ -69,7 +70,7 @@ async def run_opinion_search(
                     company_id=company.id,
                     provider_id=config.provider_id,
                     prompt_id=config.prompt_id,
-                    keyword=keyword or None,
+                    keyword=config.data_category or None,
                 )
             )
             ctx.mark_success()
