@@ -111,7 +111,7 @@ class CompanyOpinionService:
             definition.name,
             result_table=definition.result_table,
         )
-        if existing:
+        if existing and not param.force:
             next_update_time = existing["next_update_time"]
             if isinstance(next_update_time, str):
                 next_update_time = date.fromisoformat(str(next_update_time)[:10])

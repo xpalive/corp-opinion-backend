@@ -23,3 +23,4 @@ class OpinionSearchParam(BaseModel):
     prompt_id: int | None = Field(default=None, description="提示词主键，不传时直接使用企业名称搜索")
     keyword: str | None = Field(default=None, description="关键词")
     next_update_days: int = Field(default=7, description="下次更新时间距今天数")
+    force: bool = Field(default=False, description="是否强制搜索，忽略下次更新时间")
