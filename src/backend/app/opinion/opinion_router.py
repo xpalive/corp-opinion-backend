@@ -1,6 +1,7 @@
 from typing import Annotated
+from urllib.parse import quote
 
-from fastapi import APIRouter, Body, Path
+from fastapi import APIRouter, Body, Path, Response
 
 from backend.app.opinion import DependsCompanyOpinionService
 from backend.app.opinion.opinion_model import (
@@ -46,6 +47,21 @@ async def detail_paginated(
         query, page_info
     )
     return response_base.success(data=page)
+
+
+@router.post("/detail/export", summary="导出企业舆情详情")
+async def export_detail(
+    query: Annotated[OpinionDetailQueryParam, Body()],
+    serv: DependsCompanyOpinionService,
+) -> Response:
+    content, filename = await serv.export_details(query)
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"
+        },
+    )
 
 
 @router.post("/detail", summary="获取企业舆情结果详情")

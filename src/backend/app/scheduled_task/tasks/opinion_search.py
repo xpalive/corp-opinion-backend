@@ -1,20 +1,11 @@
 from pydantic import BaseModel, Field
 
-from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
-from backend.app.ai_provider.provider_registry import get_provider_registry
-from backend.app.company.company_repository import CompanyRepository
 from backend.app.company.company_schema import CompanyQueryParam
-from backend.app.opinion.opinion_detail_tag_repository import (
-    OpinionDetailTagRepository,
-)
-from backend.app.opinion.opinion_repository import CompanyOpinionRepository
+from backend.app.opinion import create_company_opinion_service
 from backend.app.opinion.opinion_schema import OpinionSearchParam
-from backend.app.opinion.opinion_service import CompanyOpinionService
-from backend.app.prompt.prompt_repository import PromptRepository
 from backend.app.prompt.prompt_service import PromptService
 from backend.app.scheduled_task.scheduled_task_runtime import TaskRunContext
 from backend.app.scheduled_task.tasks.registry import TaskDefinition, register_task
-from backend.app.tag.tag_repository import TagRepository
 
 
 class OpinionSearchTaskConfig(BaseModel):
@@ -29,37 +20,20 @@ class OpinionSearchTaskConfig(BaseModel):
 async def run_opinion_search(
     config: OpinionSearchTaskConfig, ctx: TaskRunContext
 ) -> None:
-    company_rep = CompanyRepository(db=ctx.db, dbtrans=ctx.dbtrans)
-    provider_rep = AiProviderRepository(db=ctx.db, dbtrans=ctx.dbtrans)
-    prompt_rep = PromptRepository(db=ctx.db, dbtrans=ctx.dbtrans)
-    tag_rep = TagRepository(db=ctx.db, dbtrans=ctx.dbtrans)
+    serv = create_company_opinion_service(ctx.db, ctx.dbtrans)
 
-    provider = await provider_rep.get_by_id(config.provider_id)
+    provider = await serv.provider_rep.get_by_id(config.provider_id)
     if not provider:
         raise ValueError("AI搜索供应商不存在")
-    prompt = await prompt_rep.get_by_id(config.prompt_id)
+    prompt = await serv.prompt_rep.get_by_id(config.prompt_id)
     if not prompt:
         raise ValueError("提示词不存在")
 
-    companies = await company_rep.list_all(
+    companies = await serv.company_rep.list_all(
         CompanyQueryParam(data_owner=config.data_owner)
     )
-    subs = await tag_rep.list_sub_tags_by_category(config.data_category)
+    subs = await serv.tag_rep.list_sub_tags_by_category(config.data_category)
     keyword = ",".join(sub.name for sub in subs)
-
-    serv = CompanyOpinionService(
-        session=ctx.db,
-        company_rep=company_rep,
-        provider_rep=provider_rep,
-        prompt_rep=prompt_rep,
-        opinion_rep=CompanyOpinionRepository(),
-        persist_repos={
-            definition.key: definition.persist_repo_cls(dbtrans=ctx.dbtrans)
-            for definition in get_provider_registry().values()
-        },
-        tag_rep=tag_rep,
-        detail_tag_rep=OpinionDetailTagRepository(),
-    )
     total = len(companies)
     for index, company in enumerate(companies, start=1):
         if ctx.stop_requested():

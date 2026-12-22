@@ -106,6 +106,33 @@ class CompanyOpinionRepository:
         """)
         return (await session.execute(stmt, params)).scalar_one()
 
+    async def list_details_for_export(
+        self, session: AsyncSession, query: OpinionDetailQueryParam
+    ) -> list[dict]:
+        where, params = self._detail_filter(query)
+        stmt = text(f"""
+            SELECT
+              r.company_name,
+              r.company_credit_code,
+              r.search_time,
+              d.title,
+              d.tag_count,
+              d.analysis_result,
+              d.process_status,
+              COALESCE(
+                STRING_AGG(t.tag_name || '-' || t.sub_tag_name, ',' ORDER BY t.id),
+                ''
+              ) AS tags
+            FROM opinion_result r
+            INNER JOIN opinion_result_detail d ON d.result_id = r.id
+            LEFT JOIN opinion_result_detail_tag t ON t.detail_id = d.id
+            WHERE {where}
+            GROUP BY d.id, r.id
+            ORDER BY r.search_time DESC, r.id DESC, d.id ASC
+        """)
+        rows = (await session.execute(stmt, params)).mappings().all()
+        return [dict(row) for row in rows]
+
     async def get_result(self, session: AsyncSession, id: int) -> dict | None:
         stmt = text("SELECT * FROM opinion_result WHERE id = :id")
         row = (await session.execute(stmt, {"id": id})).mappings().first()

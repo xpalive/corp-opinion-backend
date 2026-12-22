@@ -1,6 +1,10 @@
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from io import BytesIO
 
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
@@ -10,6 +14,7 @@ from backend.app.ai_provider.provider_registry import (
 )
 from backend.app.ai_provider.search.base_repository import BasePersistRepository
 from backend.app.company.company_repository import CompanyRepository
+from backend.app.data_owner.data_owner_repository import DataOwnerRepository
 from backend.app.opinion.opinion_detail_tag_repository import OpinionDetailTagRepository
 from backend.app.opinion.opinion_model import (
     OpinionCard,
@@ -46,6 +51,7 @@ class CompanyOpinionService:
         persist_repos: dict[str, BasePersistRepository],
         tag_rep: TagRepository,
         detail_tag_rep: OpinionDetailTagRepository,
+        data_owner_rep: DataOwnerRepository,
     ):
         self.session = session
         self.company_rep = company_rep
@@ -55,6 +61,7 @@ class CompanyOpinionService:
         self.persist_repos = persist_repos
         self.tag_rep = tag_rep
         self.detail_tag_rep = detail_tag_rep
+        self.data_owner_rep = data_owner_rep
 
     @staticmethod
     def _build_page(
@@ -97,6 +104,91 @@ class CompanyOpinionService:
         return self._build_page(
             [OpinionDetailItem(**row) for row in rows], total, page_info
         )
+
+    async def export_details(
+        self, query: OpinionDetailQueryParam
+    ) -> tuple[bytes, str]:
+        rows = await self.opinion_rep.list_details_for_export(self.session, query)
+        data_owner = await self.data_owner_rep.get_by_code(query.data_owner)
+        data_owner_name = data_owner.name if data_owner else query.data_owner
+
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = data_owner_name[:31]
+
+        headers = [
+            "企业名称",
+            "统一信用代码",
+            "搜索时间",
+            "标题",
+            "标签数",
+            "分析结果",
+            "处理状态",
+            "标签",
+        ]
+        column_widths = [28, 22, 14, 40, 10, 50, 14, 40]
+        status_labels = {0: "未处理", 1: "AI处理", 2: "人员处理"}
+
+        header_font = Font(name="微软雅黑", bold=True, color="FFFFFF", size=12)
+        header_fill = PatternFill("solid", fgColor="409EFF")
+        body_font = Font(name="微软雅黑", color="303133", size=10)
+        thin_border = Border(
+            left=Side(style="thin", color="D9D9D9"),
+            right=Side(style="thin", color="D9D9D9"),
+            top=Side(style="thin", color="D9D9D9"),
+            bottom=Side(style="thin", color="D9D9D9"),
+        )
+        header_alignment = Alignment(horizontal="center", vertical="center")
+        wrap_alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+        center_alignment = Alignment(horizontal="center", vertical="center")
+
+        sheet.append(headers)
+        sheet.row_dimensions[1].height = 28
+        for col_index, width in enumerate(column_widths, start=1):
+            sheet.column_dimensions[get_column_letter(col_index)].width = width
+            cell = sheet.cell(row=1, column=col_index)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = header_alignment
+            cell.border = thin_border
+
+        centered_columns = {3, 5, 7}
+        stripe_fill = PatternFill("solid", fgColor="F5F7FA")
+        for row_index, row in enumerate(rows, start=2):
+            search_time = row["search_time"]
+            if search_time is not None:
+                search_time = search_time.strftime("%Y-%m-%d")
+            values = [
+                row["company_name"],
+                row["company_credit_code"],
+                search_time,
+                row["title"] or "",
+                row["tag_count"],
+                row["analysis_result"] or "",
+                status_labels.get(row["process_status"], row["process_status"]),
+                row["tags"] or "",
+            ]
+            sheet.append(values)
+            for col_index, value in enumerate(values, start=1):
+                cell = sheet.cell(row=row_index, column=col_index)
+                cell.font = body_font
+                cell.border = thin_border
+                cell.alignment = (
+                    center_alignment if col_index in centered_columns else wrap_alignment
+                )
+                if row_index % 2 == 0:
+                    cell.fill = stripe_fill
+
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+
+        buffer = BytesIO()
+        workbook.save(buffer)
+        filename = (
+            f"{data_owner_name}-{query.ai_provider}-"
+            f"{datetime.now().strftime('%Y%m%d%H%M%S')}.xlsx"
+        )
+        return buffer.getvalue(), filename
 
     async def detail(self, param: OpinionDetailParam) -> OpinionResultDetail:
         result = await self.opinion_rep.get_result(self.session, param.result_id)

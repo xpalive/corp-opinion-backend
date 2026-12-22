@@ -13,6 +13,10 @@ class DataOwnerRepository:
         stmt = select(DataOwnerDB).order_by(DataOwnerDB.sort, DataOwnerDB.id)
         return list((await self.db.execute(stmt)).scalars().all())
 
+    async def get_by_code(self, code: str) -> DataOwnerDB | None:
+        stmt = select(DataOwnerDB).where(DataOwnerDB.code == code)
+        return (await self.db.execute(stmt)).scalar_one_or_none()
+
     async def add(self, **values) -> DataOwnerDB:
         obj = DataOwnerDB(**values)
         self.dbtrans.add(obj)
