@@ -4,6 +4,9 @@ from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
 from backend.app.ai_provider.provider_registry import get_provider_registry
 from backend.app.company.company_repository import CompanyRepository
 from backend.app.company.company_schema import CompanyQueryParam
+from backend.app.opinion.opinion_detail_tag_repository import (
+    OpinionDetailTagRepository,
+)
 from backend.app.opinion.opinion_repository import CompanyOpinionRepository
 from backend.app.opinion.opinion_schema import OpinionSearchParam
 from backend.app.opinion.opinion_service import CompanyOpinionService
@@ -45,15 +48,17 @@ async def run_opinion_search(
     keyword = ",".join(sub.name for sub in subs)
 
     serv = CompanyOpinionService(
+        session=ctx.db,
         company_rep=company_rep,
         provider_rep=provider_rep,
         prompt_rep=prompt_rep,
-        opinion_rep=CompanyOpinionRepository(db=ctx.db, dbtrans=ctx.dbtrans),
+        opinion_rep=CompanyOpinionRepository(),
         persist_repos={
             definition.key: definition.persist_repo_cls(dbtrans=ctx.dbtrans)
             for definition in get_provider_registry().values()
         },
         tag_rep=tag_rep,
+        detail_tag_rep=OpinionDetailTagRepository(),
     )
     total = len(companies)
     for index, company in enumerate(companies, start=1):

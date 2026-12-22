@@ -6,14 +6,14 @@ from backend.common.pagination import PaginationParam
 
 
 class CompanyOpinionRepository:
-    """企业舆情查询与删除（所有供应商共用 opinion_result / opinion_result_detail 表）"""
-
-    def __init__(self, db: AsyncSession, dbtrans: AsyncSession):
-        self.db = db
-        self.dbtrans = dbtrans
+    """企业舆情结果/详情表数据访问（无状态，会话与事务由 Service 层管理）"""
 
     async def paginated(
-        self, data_owner: str, ai_provider: str, page_info: PaginationParam
+        self,
+        session: AsyncSession,
+        data_owner: str,
+        ai_provider: str,
+        page_info: PaginationParam,
     ) -> list[dict]:
         stmt = text("""
             SELECT id, company_id, company_name, company_credit_code,
@@ -24,7 +24,7 @@ class CompanyOpinionRepository:
             LIMIT :limit OFFSET :offset
         """)
         rows = (
-            await self.db.execute(
+            await session.execute(
                 stmt,
                 {
                     "data_owner": data_owner,
@@ -36,14 +36,16 @@ class CompanyOpinionRepository:
         ).mappings().all()
         return [dict(row) for row in rows]
 
-    async def count(self, data_owner: str, ai_provider: str) -> int:
+    async def count(
+        self, session: AsyncSession, data_owner: str, ai_provider: str
+    ) -> int:
         stmt = text("""
             SELECT COUNT(*)
             FROM opinion_result
             WHERE data_owner = :data_owner AND ai_provider = :ai_provider
         """)
         return (
-            await self.db.execute(
+            await session.execute(
                 stmt, {"data_owner": data_owner, "ai_provider": ai_provider}
             )
         ).scalar_one()
@@ -70,7 +72,10 @@ class CompanyOpinionRepository:
         return " AND ".join(conditions), params
 
     async def paginated_details(
-        self, query: OpinionDetailQueryParam, page_info: PaginationParam
+        self,
+        session: AsyncSession,
+        query: OpinionDetailQueryParam,
+        page_info: PaginationParam,
     ) -> list[dict]:
         where, params = self._detail_filter(query)
         stmt = text(f"""
@@ -86,10 +91,12 @@ class CompanyOpinionRepository:
         """)
         params["limit"] = page_info.limit
         params["offset"] = page_info.offset
-        rows = (await self.db.execute(stmt, params)).mappings().all()
+        rows = (await session.execute(stmt, params)).mappings().all()
         return [dict(row) for row in rows]
 
-    async def count_details(self, query: OpinionDetailQueryParam) -> int:
+    async def count_details(
+        self, session: AsyncSession, query: OpinionDetailQueryParam
+    ) -> int:
         where, params = self._detail_filter(query)
         stmt = text(f"""
             SELECT COUNT(*)
@@ -97,15 +104,16 @@ class CompanyOpinionRepository:
             INNER JOIN opinion_result_detail d ON d.result_id = r.id
             WHERE {where}
         """)
-        return (await self.db.execute(stmt, params)).scalar_one()
+        return (await session.execute(stmt, params)).scalar_one()
 
-    async def get_result(self, id: int) -> dict | None:
+    async def get_result(self, session: AsyncSession, id: int) -> dict | None:
         stmt = text("SELECT * FROM opinion_result WHERE id = :id")
-        row = (await self.db.execute(stmt, {"id": id})).mappings().first()
+        row = (await session.execute(stmt, {"id": id})).mappings().first()
         return dict(row) if row else None
 
     async def get_result_by_company(
         self,
+        session: AsyncSession,
         company_credit_code: str,
         data_owner: str,
         ai_provider: str,
@@ -117,7 +125,7 @@ class CompanyOpinionRepository:
               AND ai_provider = :ai_provider
         """)
         row = (
-            await self.db.execute(
+            await session.execute(
                 stmt,
                 {
                     "company_credit_code": company_credit_code,
@@ -128,23 +136,59 @@ class CompanyOpinionRepository:
         ).mappings().first()
         return dict(row) if row else None
 
-    async def list_details(self, result_id: int) -> list[dict]:
+    async def get_detail(self, session: AsyncSession, id: int) -> dict | None:
+        stmt = text(
+            "SELECT id, tag_count, version FROM opinion_result_detail WHERE id = :id"
+        )
+        row = (await session.execute(stmt, {"id": id})).mappings().first()
+        return dict(row) if row else None
+
+    async def update_detail_tag_count(
+        self,
+        session: AsyncSession,
+        id: int,
+        version: int,
+        delta: int,
+        process_status: int | None = None,
+    ) -> bool:
+        """乐观锁更新详情标签数，可选同步处理状态，返回是否更新成功"""
+        stmt = text("""
+            UPDATE opinion_result_detail
+            SET tag_count = tag_count + :delta,
+                version = version + 1,
+                process_status = COALESCE(:process_status, process_status)
+            WHERE id = :id AND version = :version
+            RETURNING id
+        """)
+        row = (
+            await session.execute(
+                stmt,
+                {
+                    "id": id,
+                    "version": version,
+                    "delta": delta,
+                    "process_status": process_status,
+                },
+            )
+        ).mappings().first()
+        return row is not None
+
+    async def list_details(self, session: AsyncSession, result_id: int) -> list[dict]:
         stmt = text("""
             SELECT * FROM opinion_result_detail
             WHERE result_id = :result_id
             ORDER BY id
         """)
         rows = (
-            await self.db.execute(stmt, {"result_id": result_id})
+            await session.execute(stmt, {"result_id": result_id})
         ).mappings().all()
         return [dict(row) for row in rows]
 
-    async def delete_result(self, id: int) -> None:
-        await self.dbtrans.execute(
+    async def delete_result(self, session: AsyncSession, id: int) -> None:
+        await session.execute(
             text("DELETE FROM opinion_result_detail WHERE result_id = :id"),
             {"id": id},
         )
-        await self.dbtrans.execute(
+        await session.execute(
             text("DELETE FROM opinion_result WHERE id = :id"), {"id": id}
         )
-        await self.dbtrans.commit()

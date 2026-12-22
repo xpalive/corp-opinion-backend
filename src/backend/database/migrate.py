@@ -1,8 +1,8 @@
 """数据库迁移执行器（Flyway 风格）
 
 脚本命名规范：V{版本}__{描述}.sql，例如：
-    V1__init.sql
-    V2__add_agent_table.sql
+    V001__init.sql
+    V002__add_agent_table.sql
 
 版本按数字顺序执行，已执行记录保存在 schema_migration 表；已执行脚本不允许修改
 （启动时会校验 checksum），后续数据库变更请新增版本脚本。
@@ -58,7 +58,7 @@ def _load_migrations(migrations_dir: Path = MIGRATIONS_DIR) -> list[MigrationScr
         raise FileNotFoundError(f"迁移脚本目录不存在：{migrations_dir}")
 
     scripts: list[MigrationScript] = []
-    seen_versions: set[str] = set()
+    seen_version_keys: dict[tuple[int, ...], str] = {}
     for path in sorted(migrations_dir.glob("*.sql")):
         match = SCRIPT_PATTERN.match(path.name)
         if not match:
@@ -66,15 +66,18 @@ def _load_migrations(migrations_dir: Path = MIGRATIONS_DIR) -> list[MigrationScr
                 f"迁移脚本命名不符合 V{{版本}}__{{描述}}.sql 规范：{path.name}"
             )
         version = match.group("version")
-        if version in seen_versions:
-            raise ValueError(f"迁移脚本版本重复：{version}")
-        seen_versions.add(version)
+        version_key = tuple(int(part) for part in re.split(r"[._]", version))
+        if version_key in seen_version_keys:
+            raise ValueError(
+                f"迁移脚本版本重复：{seen_version_keys[version_key]} 与 {path.name}"
+            )
+        seen_version_keys[version_key] = path.name
 
         sql = path.read_text(encoding="utf-8").replace("\r\n", "\n")
         scripts.append(
             MigrationScript(
                 version=version,
-                version_key=tuple(int(part) for part in re.split(r"[._]", version)),
+                version_key=version_key,
                 description=match.group("description").replace("_", " "),
                 script=path.name,
                 path=path,

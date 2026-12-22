@@ -1,6 +1,8 @@
 import json
 from datetime import date, timedelta
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
 from backend.app.ai_provider.provider_registry import (
     get_provider_definition_by_name,
@@ -8,9 +10,11 @@ from backend.app.ai_provider.provider_registry import (
 )
 from backend.app.ai_provider.search.base_repository import BasePersistRepository
 from backend.app.company.company_repository import CompanyRepository
+from backend.app.opinion.opinion_detail_tag_repository import OpinionDetailTagRepository
 from backend.app.opinion.opinion_model import (
     OpinionCard,
     OpinionDetailItem,
+    OpinionDetailTag,
     OpinionReference,
     OpinionResultDetail,
 )
@@ -18,11 +22,13 @@ from backend.app.opinion.opinion_repository import CompanyOpinionRepository
 from backend.app.opinion.opinion_schema import (
     OpinionDetailParam,
     OpinionDetailQueryParam,
+    OpinionDetailTagParam,
     OpinionQueryParam,
     OpinionSearchParam,
 )
 from backend.app.prompt.prompt_repository import PromptRepository
 from backend.app.prompt.prompt_service import PromptService
+from backend.app.tag.tag_model import SubTagDB, TagDB
 from backend.app.tag.tag_repository import TagRepository
 from backend.common.pagination import PageData, PaginationParam
 
@@ -32,19 +38,23 @@ class CompanyOpinionService:
 
     def __init__(
         self,
+        session: AsyncSession,
         company_rep: CompanyRepository,
         provider_rep: AiProviderRepository,
         prompt_rep: PromptRepository,
         opinion_rep: CompanyOpinionRepository,
         persist_repos: dict[str, BasePersistRepository],
         tag_rep: TagRepository,
+        detail_tag_rep: OpinionDetailTagRepository,
     ):
+        self.session = session
         self.company_rep = company_rep
         self.provider_rep = provider_rep
         self.prompt_rep = prompt_rep
         self.opinion_rep = opinion_rep
         self.persist_repos = persist_repos
         self.tag_rep = tag_rep
+        self.detail_tag_rep = detail_tag_rep
 
     @staticmethod
     def _build_page(
@@ -65,9 +75,11 @@ class CompanyOpinionService:
         if not definition:
             return self._build_page([], 0, page_info)
         rows = await self.opinion_rep.paginated(
-            query.data_owner, query.ai_provider, page_info
+            self.session, query.data_owner, query.ai_provider, page_info
         )
-        total = await self.opinion_rep.count(query.data_owner, query.ai_provider)
+        total = await self.opinion_rep.count(
+            self.session, query.data_owner, query.ai_provider
+        )
         return self._build_page(
             [OpinionCard(**row) for row in rows], total, page_info
         )
@@ -78,17 +90,21 @@ class CompanyOpinionService:
         definition = get_provider_definition_by_name(query.ai_provider)
         if not definition:
             return self._build_page([], 0, page_info)
-        rows = await self.opinion_rep.paginated_details(query, page_info)
-        total = await self.opinion_rep.count_details(query)
+        rows = await self.opinion_rep.paginated_details(
+            self.session, query, page_info
+        )
+        total = await self.opinion_rep.count_details(self.session, query)
         return self._build_page(
             [OpinionDetailItem(**row) for row in rows], total, page_info
         )
 
     async def detail(self, param: OpinionDetailParam) -> OpinionResultDetail:
-        result = await self.opinion_rep.get_result(param.result_id)
+        result = await self.opinion_rep.get_result(self.session, param.result_id)
         if not result:
             raise ValueError("结果不存在")
-        details = await self.opinion_rep.list_details(param.result_id)
+        details = await self.opinion_rep.list_details(
+            self.session, param.result_id
+        )
         prompt = await self.render_prompt(
             result["company_name"],
             result.get("data_category"),
@@ -101,7 +117,63 @@ class CompanyOpinionService:
         )
 
     async def delete_result(self, result_id: int) -> None:
-        await self.opinion_rep.delete_result(result_id)
+        async with self.session.begin():
+            await self.opinion_rep.delete_result(self.session, result_id)
+
+    async def list_detail_tags(self, detail_id: int) -> list[OpinionDetailTag]:
+        rows = await self.detail_tag_rep.list_by_detail(self.session, detail_id)
+        return [OpinionDetailTag(**row) for row in rows]
+
+    async def add_detail_tag(
+        self, detail_id: int, param: OpinionDetailTagParam
+    ) -> OpinionDetailTag:
+        async with self.session.begin():
+            tag = await self.tag_rep.get_by_id(TagDB, param.tag_id)
+            if not tag:
+                raise ValueError("一级标签不存在")
+            sub_tag = await self.tag_rep.get_by_id(SubTagDB, param.sub_tag_id)
+            if not sub_tag:
+                raise ValueError("二级标签不存在")
+            if sub_tag.tag_id != tag.id:
+                raise ValueError("二级标签不属于所选一级标签")
+            detail = await self.opinion_rep.get_detail(self.session, detail_id)
+            if not detail:
+                raise ValueError("详情不存在")
+            row = await self.detail_tag_rep.add(
+                self.session,
+                detail_id,
+                data_category=param.data_category,
+                tag_id=tag.id,
+                tag_name=tag.name,
+                sub_tag_id=sub_tag.id,
+                sub_tag_name=sub_tag.name,
+            )
+            if not row:
+                raise ValueError("该标签已打，请勿重复打标签")
+            # 前端人工打标签完成后标记为 2（人员二次确认过）
+            updated = await self.opinion_rep.update_detail_tag_count(
+                self.session, detail_id, detail["version"], 1, process_status=2
+            )
+            if not updated:
+                raise ValueError("数据已被修改，请重试")
+        return OpinionDetailTag(**row)
+
+    async def remove_detail_tag(self, id: int) -> None:
+        async with self.session.begin():
+            tag_row = await self.detail_tag_rep.get_by_id(self.session, id)
+            if not tag_row:
+                raise ValueError("标签不存在")
+            detail = await self.opinion_rep.get_detail(
+                self.session, tag_row["detail_id"]
+            )
+            if not detail:
+                raise ValueError("详情不存在")
+            await self.detail_tag_rep.delete(self.session, id)
+            updated = await self.opinion_rep.update_detail_tag_count(
+                self.session, detail["id"], detail["version"], -1, process_status=2
+            )
+            if not updated:
+                raise ValueError("数据已被修改，请重试")
 
     async def _resolve_keyword_names(self, data_category: str | None) -> str | None:
         """关键词数据分类转换为下属二级标签名称"""
@@ -138,6 +210,7 @@ class CompanyOpinionService:
 
         # 已搜索且未到下次更新时间，直接返回已有结果
         existing = await self.opinion_rep.get_result_by_company(
+            self.session,
             company.company_credit_code,
             company.data_owner,
             definition.name,

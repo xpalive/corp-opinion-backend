@@ -56,6 +56,18 @@ class OpinionResultDetail(OpinionCard):
     references: list[OpinionReference] = Field(default_factory=list, description="结果详情列表")
 
 
+class OpinionDetailTag(BaseModel):
+    """企业舆情详情已打标签"""
+
+    id: int = Field(description="关联标签主键")
+    detail_id: int = Field(description="详情主键")
+    data_category: str = Field(description="关键词数据分类")
+    tag_id: int = Field(description="一级标签主键")
+    tag_name: str = Field(description="一级标签名称")
+    sub_tag_id: int = Field(description="二级标签主键")
+    sub_tag_name: str = Field(description="二级标签名称")
+
+
 class OpinionDetailItem(BaseModel):
     """企业舆情详情列表项（结果表联表详情表）"""
 
@@ -137,3 +149,24 @@ class OpinionResultDetailDB(BaseDB):
     process_status: Mapped[int] = mapped_column(
         default=0, server_default=text("0")
     )
+    version: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+
+
+class OpinionResultDetailTagDB(BaseDB):
+    """企业舆情结果详情标签关联表"""
+
+    __tablename__ = "opinion_result_detail_tag"
+    __table_args__ = (
+        UniqueConstraint("detail_id", "sub_tag_id", name="uq_opinion_detail_tag_detail_sub"),
+        Index("idx_opinion_detail_tag_detail", "detail_id"),
+        Index("idx_opinion_detail_tag_sub", "sub_tag_id"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    detail_id: Mapped[int] = mapped_column(
+        ForeignKey("opinion_result_detail.id", ondelete="CASCADE")
+    )
+    data_category: Mapped[str]
+    tag_id: Mapped[int]
+    tag_name: Mapped[str]
+    sub_tag_id: Mapped[int]
+    sub_tag_name: Mapped[str]

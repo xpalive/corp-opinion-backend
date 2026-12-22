@@ -25,6 +25,14 @@ class OpinionDetailParam(BaseModel):
     result_id: int = Field(description="结果主键")
 
 
+class OpinionDetailTagParam(BaseModel):
+    """企业舆情详情打标签参数"""
+
+    data_category: str = Field(description="关键词数据分类")
+    tag_id: int = Field(description="一级标签主键")
+    sub_tag_id: int = Field(description="二级标签主键")
+
+
 class OpinionSearchParam(BaseModel):
     """触发搜索参数"""
 

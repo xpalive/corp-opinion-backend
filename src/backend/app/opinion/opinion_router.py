@@ -3,10 +3,15 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Path
 
 from backend.app.opinion import DependsCompanyOpinionService
-from backend.app.opinion.opinion_model import OpinionCard, OpinionDetailItem
+from backend.app.opinion.opinion_model import (
+    OpinionCard,
+    OpinionDetailItem,
+    OpinionDetailTag,
+)
 from backend.app.opinion.opinion_schema import (
     OpinionDetailParam,
     OpinionDetailQueryParam,
+    OpinionDetailTagParam,
     OpinionQueryParam,
     OpinionSearchParam,
 )
@@ -50,6 +55,40 @@ async def detail(
 ) -> ResponseModel:
     try:
         return response_base.success(data=await serv.detail(param))
+    except ValueError as e:
+        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+
+
+@router.get("/detail/{detail_id}/tags", summary="获取企业舆情详情标签列表")
+async def detail_tags(
+    serv: DependsCompanyOpinionService,
+    detail_id: int = Path(..., description="详情主键ID"),
+) -> ResponseSchemaModel[list[OpinionDetailTag]]:
+    return response_base.success(data=await serv.list_detail_tags(detail_id))
+
+
+@router.post("/detail/{detail_id}/tag", summary="为企业舆情详情打标签")
+async def add_detail_tag(
+    serv: DependsCompanyOpinionService,
+    param: Annotated[OpinionDetailTagParam, Body()],
+    detail_id: int = Path(..., description="详情主键ID"),
+) -> ResponseModel:
+    try:
+        return response_base.success(
+            data=await serv.add_detail_tag(detail_id, param)
+        )
+    except ValueError as e:
+        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+
+
+@router.delete("/detail/tag/{id}", summary="删除企业舆情详情标签")
+async def remove_detail_tag(
+    serv: DependsCompanyOpinionService,
+    id: int = Path(..., description="详情标签关联主键ID"),
+) -> ResponseModel:
+    try:
+        await serv.remove_detail_tag(id)
+        return response_base.success()
     except ValueError as e:
         return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
 
