@@ -1,6 +1,7 @@
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.opinion.opinion_schema import OpinionDetailQueryParam
 from backend.common.pagination import PaginationParam
 
 
@@ -46,6 +47,57 @@ class CompanyOpinionRepository:
                 stmt, {"data_owner": data_owner, "ai_provider": ai_provider}
             )
         ).scalar_one()
+
+    @staticmethod
+    def _detail_filter(query: OpinionDetailQueryParam) -> tuple[str, dict]:
+        conditions = ["r.data_owner = :data_owner", "r.ai_provider = :ai_provider"]
+        params: dict = {
+            "data_owner": query.data_owner,
+            "ai_provider": query.ai_provider,
+        }
+        if query.company_name:
+            conditions.append("r.company_name LIKE :company_name")
+            params["company_name"] = f"%{query.company_name}%"
+        if query.company_credit_code:
+            conditions.append("r.company_credit_code = :company_credit_code")
+            params["company_credit_code"] = query.company_credit_code
+        if query.search_time_start:
+            conditions.append("r.search_time >= :search_time_start")
+            params["search_time_start"] = query.search_time_start
+        if query.search_time_end:
+            conditions.append("r.search_time <= :search_time_end")
+            params["search_time_end"] = query.search_time_end
+        return " AND ".join(conditions), params
+
+    async def paginated_details(
+        self, query: OpinionDetailQueryParam, page_info: PaginationParam
+    ) -> list[dict]:
+        where, params = self._detail_filter(query)
+        stmt = text(f"""
+            SELECT d.id, d.result_id,
+                   r.company_name, r.company_credit_code, r.data_owner, r.ai_provider,
+                   r.search_time, r.next_update_time, r.data_category, r.prompt_id,
+                   d.url, d.title, d.tag_count, d.analysis_result, d.process_status
+            FROM opinion_result r
+            INNER JOIN opinion_result_detail d ON d.result_id = r.id
+            WHERE {where}
+            ORDER BY r.search_time DESC, r.id DESC, d.id ASC
+            LIMIT :limit OFFSET :offset
+        """)
+        params["limit"] = page_info.limit
+        params["offset"] = page_info.offset
+        rows = (await self.db.execute(stmt, params)).mappings().all()
+        return [dict(row) for row in rows]
+
+    async def count_details(self, query: OpinionDetailQueryParam) -> int:
+        where, params = self._detail_filter(query)
+        stmt = text(f"""
+            SELECT COUNT(*)
+            FROM opinion_result r
+            INNER JOIN opinion_result_detail d ON d.result_id = r.id
+            WHERE {where}
+        """)
+        return (await self.db.execute(stmt, params)).scalar_one()
 
     async def get_result(self, id: int) -> dict | None:
         stmt = text("SELECT * FROM opinion_result WHERE id = :id")

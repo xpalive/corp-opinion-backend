@@ -48,7 +48,7 @@ class BasePersistRepository(ABC):
                 "usage": result_stmt.excluded.usage,
                 "search_time": result_stmt.excluded.search_time,
                 "next_update_time": result_stmt.excluded.next_update_time,
-                "keyword": result_stmt.excluded.keyword,
+                "data_category": result_stmt.excluded.data_category,
                 "prompt_id": result_stmt.excluded.prompt_id,
             },
         )

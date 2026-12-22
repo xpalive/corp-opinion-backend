@@ -13,7 +13,7 @@ BEGIN
 
   INSERT INTO opinion_result (
     company_id, company_name, company_credit_code, content, finish_reason, usage,
-    data_owner, ai_provider, search_time, next_update_time, keyword, prompt_id
+    data_owner, ai_provider, search_time, next_update_time, data_category, prompt_id
   )
   SELECT
     company_id, company_name, company_credit_code, content, finish_reason, usage,
@@ -51,7 +51,7 @@ BEGIN
 
   INSERT INTO opinion_result (
     company_id, company_name, company_credit_code, content, finish_reason, usage,
-    data_owner, ai_provider, search_time, next_update_time, keyword, prompt_id
+    data_owner, ai_provider, search_time, next_update_time, data_category, prompt_id
   )
   SELECT
     company_id, company_name, company_credit_code, content, finish_reason, usage,

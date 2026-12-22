@@ -19,7 +19,7 @@ class OpinionSearchTaskConfig(BaseModel):
 
     data_owner: str = Field(description="数据归属")
     provider_id: int = Field(description="AI搜索供应商主键")
-    data_category: str = Field(description="关键词（数据分类）")
+    data_category: str = Field(description="关键词数据分类")
     prompt_id: int = Field(description="提示词主键")
 
 
@@ -70,7 +70,7 @@ async def run_opinion_search(
                     company_id=company.id,
                     provider_id=config.provider_id,
                     prompt_id=config.prompt_id,
-                    keyword=config.data_category or None,
+                    data_category=config.data_category or None,
                 )
             )
             ctx.mark_success()

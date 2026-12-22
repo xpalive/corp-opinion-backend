@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS opinion_result (
   ai_provider TEXT NOT NULL,
   search_time DATE NOT NULL,
   next_update_time DATE NOT NULL,
-  keyword TEXT,
+  data_category TEXT,
   prompt_id INTEGER,
   UNIQUE (company_credit_code, data_owner, ai_provider)
 );

@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Path
 
 from backend.app.opinion import DependsCompanyOpinionService
-from backend.app.opinion.opinion_model import OpinionCard
+from backend.app.opinion.opinion_model import OpinionCard, OpinionDetailItem
 from backend.app.opinion.opinion_schema import (
     OpinionDetailParam,
+    OpinionDetailQueryParam,
     OpinionQueryParam,
     OpinionSearchParam,
 )
@@ -27,6 +28,18 @@ async def paginated(
     serv: DependsCompanyOpinionService,
 ) -> ResponseSchemaModel[PageData[OpinionCard]]:
     page: PageData[OpinionCard] = await serv.paginated(query, page_info)
+    return response_base.success(data=page)
+
+
+@router.post("/detail/paginated", summary="分页获取企业舆情详情")
+async def detail_paginated(
+    page_info: DependsPagination,
+    query: Annotated[OpinionDetailQueryParam, Body()],
+    serv: DependsCompanyOpinionService,
+) -> ResponseSchemaModel[PageData[OpinionDetailItem]]:
+    page: PageData[OpinionDetailItem] = await serv.detail_paginated(
+        query, page_info
+    )
     return response_base.success(data=page)
 
 

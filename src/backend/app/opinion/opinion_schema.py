@@ -1,3 +1,5 @@
+from datetime import date
+
 from pydantic import BaseModel, Field
 
 
@@ -6,6 +8,15 @@ class OpinionQueryParam(BaseModel):
 
     data_owner: str = Field(description="数据归属")
     ai_provider: str = Field(description="AI搜索供应商")
+
+
+class OpinionDetailQueryParam(OpinionQueryParam):
+    """企业舆情详情分页查询参数"""
+
+    company_name: str | None = Field(default=None, description="企业名称（模糊搜索）")
+    company_credit_code: str | None = Field(default=None, description="统一信用代码（精准搜索）")
+    search_time_start: date | None = Field(default=None, description="搜索时间开始")
+    search_time_end: date | None = Field(default=None, description="搜索时间结束")
 
 
 class OpinionDetailParam(BaseModel):
@@ -20,6 +31,6 @@ class OpinionSearchParam(BaseModel):
     company_id: int = Field(description="企业主键")
     provider_id: int = Field(description="供应商主键")
     prompt_id: int | None = Field(default=None, description="提示词主键，不传时直接使用企业名称搜索")
-    keyword: str | None = Field(default=None, description="关键词选项（数据分类），由后端转换为下属二级标签名称后代入提示词")
+    data_category: str | None = Field(default=None, description="关键词数据分类，由后端转换为下属二级标签名称后代入提示词")
     next_update_days: int = Field(default=7, description="下次更新时间距今天数")
     force: bool = Field(default=False, description="是否强制搜索，忽略下次更新时间")

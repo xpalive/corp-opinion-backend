@@ -48,12 +48,34 @@ class OpinionResultDetail(OpinionCard):
     content: str = Field(description="返回内容")
     finish_reason: str = Field(description="结束原因")
     usage: str = Field(description="token使用情况")
-    keyword: str | None = Field(default=None, description="搜索时选择的关键词选项")
+    data_category: str | None = Field(default=None, description="搜索时选择的关键词数据分类")
     prompt_id: int | None = Field(default=None, description="搜索时使用的提示词主键")
     prompt: str | None = Field(
         default=None, description="搜索时使用的提示词内容（按企业名称、关键词、提示词还原）"
     )
     references: list[OpinionReference] = Field(default_factory=list, description="结果详情列表")
+
+
+class OpinionDetailItem(BaseModel):
+    """企业舆情详情列表项（结果表联表详情表）"""
+
+    id: int = Field(description="详情主键")
+    result_id: int = Field(description="结果主键")
+    company_name: str = Field(description="企业名称")
+    company_credit_code: str = Field(description="企业统一社会信用代码")
+    data_owner: str = Field(description="数据归属")
+    ai_provider: str = Field(description="AI搜索供应商")
+    search_time: date = Field(description="搜索时间")
+    next_update_time: date = Field(description="下次更新时间")
+    data_category: str | None = Field(default=None, description="搜索时选择的关键词数据分类")
+    prompt_id: int | None = Field(default=None, description="搜索时使用的提示词主键")
+    url: str = Field(description="链接")
+    title: str | None = Field(default=None, description="标题")
+    tag_count: int = Field(default=0, description="已打标签数量")
+    analysis_result: str | None = Field(default=None, description="网页内容 AI 分析结果")
+    process_status: int = Field(
+        default=0, description="处理状态：0未处理、1AI处理过、2人员二次确认过"
+    )
 
 
 class OpinionResultDB(BaseDB):
@@ -81,7 +103,7 @@ class OpinionResultDB(BaseDB):
     ai_provider: Mapped[str]
     search_time: Mapped[date]
     next_update_time: Mapped[date]
-    keyword: Mapped[str | None] = mapped_column(nullable=True)
+    data_category: Mapped[str | None] = mapped_column(nullable=True)
     prompt_id: Mapped[int | None] = mapped_column(nullable=True)
 
 
