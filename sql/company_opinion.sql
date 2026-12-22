@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS opinion_result_detail (
   website TEXT,
   tag_count INTEGER NOT NULL DEFAULT 0,
   extra JSONB NOT NULL DEFAULT '{}'::jsonb,
+  analysis_result TEXT,
+  process_status INTEGER NOT NULL DEFAULT 0,
   UNIQUE (result_id, url)
 );
 

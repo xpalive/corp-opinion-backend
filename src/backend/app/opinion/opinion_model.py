@@ -36,6 +36,10 @@ class OpinionReference(BaseModel):
     web_anchor: str | None = Field(default=None, description="网页锚点")
     website: str | None = Field(default=None, description="网站")
     tag_count: int = Field(default=0, description="已打标签数量")
+    analysis_result: str | None = Field(default=None, description="网页内容 AI 分析结果")
+    process_status: int = Field(
+        default=0, description="处理状态：0未处理、1AI处理、2人员处理"
+    )
 
 
 class OpinionResultDetail(OpinionCard):
@@ -106,4 +110,8 @@ class OpinionResultDetailDB(BaseDB):
     tag_count: Mapped[int] = mapped_column(default=0)
     extra: Mapped[dict] = mapped_column(
         JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
+    analysis_result: Mapped[str | None] = mapped_column(nullable=True)
+    process_status: Mapped[int] = mapped_column(
+        default=0, server_default=text("0")
     )
