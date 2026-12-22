@@ -12,6 +12,7 @@ from backend.app.opinion.opinion_model import (
 from backend.app.opinion.opinion_schema import (
     OpinionDetailParam,
     OpinionDetailQueryParam,
+    OpinionDetailStatusParam,
     OpinionDetailTagParam,
     OpinionQueryParam,
     OpinionSearchParam,
@@ -62,6 +63,15 @@ async def export_detail(
             "Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"
         },
     )
+
+
+@router.post("/detail/status", summary="修改企业舆情详情处理状态")
+async def update_detail_status(
+    param: Annotated[OpinionDetailStatusParam, Body()],
+    serv: DependsCompanyOpinionService,
+) -> ResponseModel:
+    await serv.update_detail_status(param.ids, param.process_status)
+    return response_base.success()
 
 
 @router.post("/detail", summary="获取企业舆情结果详情")

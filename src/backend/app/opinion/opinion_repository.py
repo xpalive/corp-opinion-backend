@@ -1,4 +1,4 @@
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.opinion.opinion_schema import OpinionDetailQueryParam
@@ -116,6 +116,7 @@ class CompanyOpinionRepository:
               r.company_credit_code,
               r.search_time,
               d.title,
+              d.url,
               d.tag_count,
               d.analysis_result,
               d.process_status,
@@ -199,6 +200,18 @@ class CompanyOpinionRepository:
             )
         ).mappings().first()
         return row is not None
+
+    async def update_detail_status(
+        self, session: AsyncSession, ids: list[int], process_status: int
+    ) -> None:
+        stmt = text("""
+            UPDATE opinion_result_detail
+            SET process_status = :process_status, version = version + 1
+            WHERE id IN :ids
+        """).bindparams(bindparam("ids", expanding=True))
+        await session.execute(
+            stmt, {"ids": ids, "process_status": process_status}
+        )
 
     async def list_details(self, session: AsyncSession, result_id: int) -> list[dict]:
         stmt = text("""

@@ -121,12 +121,13 @@ class CompanyOpinionService:
             "统一信用代码",
             "搜索时间",
             "标题",
+            "链接",
             "标签数",
             "分析结果",
             "处理状态",
             "标签",
         ]
-        column_widths = [28, 22, 14, 40, 10, 50, 14, 40]
+        column_widths = [28, 22, 14, 40, 40, 10, 50, 14, 40]
         status_labels = {0: "未处理", 1: "AI处理", 2: "人员处理"}
 
         header_font = Font(name="微软雅黑", bold=True, color="FFFFFF", size=12)
@@ -152,7 +153,7 @@ class CompanyOpinionService:
             cell.alignment = header_alignment
             cell.border = thin_border
 
-        centered_columns = {3, 5, 7}
+        centered_columns = {3, 6, 8}
         stripe_fill = PatternFill("solid", fgColor="F5F7FA")
         for row_index, row in enumerate(rows, start=2):
             search_time = row["search_time"]
@@ -163,6 +164,7 @@ class CompanyOpinionService:
                 row["company_credit_code"],
                 search_time,
                 row["title"] or "",
+                row["url"] or "",
                 row["tag_count"],
                 row["analysis_result"] or "",
                 status_labels.get(row["process_status"], row["process_status"]),
@@ -211,6 +213,14 @@ class CompanyOpinionService:
     async def delete_result(self, result_id: int) -> None:
         async with self.session.begin():
             await self.opinion_rep.delete_result(self.session, result_id)
+
+    async def update_detail_status(
+        self, ids: list[int], process_status: int
+    ) -> None:
+        async with self.session.begin():
+            await self.opinion_rep.update_detail_status(
+                self.session, ids, process_status
+            )
 
     async def list_detail_tags(self, detail_id: int) -> list[OpinionDetailTag]:
         rows = await self.detail_tag_rep.list_by_detail(self.session, detail_id)

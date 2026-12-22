@@ -33,6 +33,15 @@ class OpinionDetailTagParam(BaseModel):
     sub_tag_id: int = Field(description="二级标签主键")
 
 
+class OpinionDetailStatusParam(BaseModel):
+    """企业舆情详情处理状态修改参数（支持单条和批量）"""
+
+    ids: list[int] = Field(min_length=1, description="详情主键列表")
+    process_status: int = Field(
+        ge=0, le=2, description="处理状态：0未处理、1AI处理、2人员处理"
+    )
+
+
 class OpinionSearchParam(BaseModel):
     """触发搜索参数"""
 
