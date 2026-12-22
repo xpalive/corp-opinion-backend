@@ -4,10 +4,12 @@ from fastapi import FastAPI
 
 from backend.app import router
 from backend.app.scheduled_task.scheduled_task_scheduler import task_scheduler
+from backend.database.migrate import run_migrations
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await run_migrations()
     task_scheduler.start()
     yield
     task_scheduler.shutdown()
