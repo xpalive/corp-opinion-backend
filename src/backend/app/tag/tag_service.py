@@ -40,6 +40,23 @@ class TagService:
         rows = await self.rep.list_sub_tags_by_category(data_category)
         return orm_mapper.list_to_dto(objs=rows, dto_cls=SubTag)
 
+    async def get_tag_list_by_category(self, data_category: str) -> dict:
+        """根据数据分类获取对应的一二级标签列表"""
+        tags = {tag.id: tag for tag in await self.rep.list_all(TagDB)}
+        subs = await self.rep.list_sub_tags_by_category(data_category)
+        return {
+            "data": [
+                {
+                    "tag_id": sub.tag_id,
+                    "tag_name": tags[sub.tag_id].name,
+                    "sub_tag_id": sub.id,
+                    "sub_tag_name": sub.name,
+                    "data_category": sub.data_category,
+                }
+                for sub in subs
+            ]
+        }
+
     async def create_tag(self, name: str, data_category: str) -> int:
         rows = await self.rep.list_all(TagDB)
         obj = await self.rep.add(

@@ -1,8 +1,10 @@
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Body, Path, Response
+from fastapi import APIRouter, Body, Depends, Path, Response
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.agent.ds_agent.opinion_analyzer import analyze_opinion_detail
 from backend.app.opinion import DependsCompanyOpinionService
 from backend.app.opinion.opinion_model import (
     OpinionCard,
@@ -10,6 +12,7 @@ from backend.app.opinion.opinion_model import (
     OpinionDetailTag,
 )
 from backend.app.opinion.opinion_schema import (
+    OpinionAnalyzeParam,
     OpinionDetailParam,
     OpinionDetailQueryParam,
     OpinionDetailStatusParam,
@@ -24,6 +27,7 @@ from backend.common.response_schema import (
     ResponseSchemaModel,
     response_base,
 )
+from backend.database.db import get_db, get_db_transaction
 
 router = APIRouter(prefix="/company_opinion", tags=["企业舆情"])
 
@@ -72,6 +76,22 @@ async def update_detail_status(
 ) -> ResponseModel:
     await serv.update_detail_status(param.ids, param.process_status)
     return response_base.success()
+
+
+@router.post("/detail/{detail_id}/ai_analyze", summary="AI分析企业舆情详情并自动打标签")
+async def ai_analyze_detail(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    dbtrans: Annotated[AsyncSession, Depends(get_db_transaction)],
+    detail_id: int = Path(..., description="详情主键ID"),
+    param: OpinionAnalyzeParam | None = Body(default=None),
+) -> ResponseModel:
+    try:
+        result = await analyze_opinion_detail(
+            db, dbtrans, detail_id, model=param.model if param else None
+        )
+        return response_base.success(data=result)
+    except ValueError as e:
+        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
 
 
 @router.post("/detail", summary="获取企业舆情结果详情")

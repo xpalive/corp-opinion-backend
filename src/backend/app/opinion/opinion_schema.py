@@ -42,6 +42,12 @@ class OpinionDetailStatusParam(BaseModel):
     )
 
 
+class OpinionAnalyzeParam(BaseModel):
+    """企业舆情详情 AI 分析参数"""
+
+    model: str | None = Field(default=None, description="模型名称，不传使用默认模型")
+
+
 class OpinionSearchParam(BaseModel):
     """触发搜索参数"""
 

@@ -171,6 +171,35 @@ class CompanyOpinionRepository:
         row = (await session.execute(stmt, {"id": id})).mappings().first()
         return dict(row) if row else None
 
+    async def get_detail_analysis_info(
+        self, session: AsyncSession, detail_id: int
+    ) -> dict | None:
+        stmt = text("""
+            SELECT d.id, d.url, d.title, d.analysis_result, d.process_status,
+                   r.company_name, r.company_credit_code, r.data_category, r.ai_provider
+            FROM opinion_result_detail d
+            INNER JOIN opinion_result r ON r.id = d.result_id
+            WHERE d.id = :detail_id
+        """)
+        row = (
+            await session.execute(stmt, {"detail_id": detail_id})
+        ).mappings().first()
+        return dict(row) if row else None
+
+    async def update_detail_analysis_result(
+        self, session: AsyncSession, detail_id: int, analysis_result: str
+    ) -> None:
+        await session.execute(
+            text("""
+                UPDATE opinion_result_detail
+                SET analysis_result = :analysis_result,
+                    process_status = 1,
+                    version = version + 1
+                WHERE id = :detail_id
+            """),
+            {"detail_id": detail_id, "analysis_result": analysis_result},
+        )
+
     async def update_detail_tag_count(
         self,
         session: AsyncSession,

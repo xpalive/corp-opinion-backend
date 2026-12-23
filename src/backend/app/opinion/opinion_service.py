@@ -222,12 +222,23 @@ class CompanyOpinionService:
                 self.session, ids, process_status
             )
 
+    async def update_detail_analysis_result(
+        self, detail_id: int, analysis_result: str
+    ) -> None:
+        async with self.session.begin():
+            await self.opinion_rep.update_detail_analysis_result(
+                self.session, detail_id, analysis_result
+            )
+
     async def list_detail_tags(self, detail_id: int) -> list[OpinionDetailTag]:
         rows = await self.detail_tag_rep.list_by_detail(self.session, detail_id)
         return [OpinionDetailTag(**row) for row in rows]
 
     async def add_detail_tag(
-        self, detail_id: int, param: OpinionDetailTagParam
+        self,
+        detail_id: int,
+        param: OpinionDetailTagParam,
+        process_status: int = 2,
     ) -> OpinionDetailTag:
         async with self.session.begin():
             tag = await self.tag_rep.get_by_id(TagDB, param.tag_id)
@@ -252,9 +263,12 @@ class CompanyOpinionService:
             )
             if not row:
                 raise ValueError("该标签已打，请勿重复打标签")
-            # 前端人工打标签完成后标记为 2（人员二次确认过）
             updated = await self.opinion_rep.update_detail_tag_count(
-                self.session, detail_id, detail["version"], 1, process_status=2
+                self.session,
+                detail_id,
+                detail["version"],
+                1,
+                process_status=process_status,
             )
             if not updated:
                 raise ValueError("数据已被修改，请重试")
