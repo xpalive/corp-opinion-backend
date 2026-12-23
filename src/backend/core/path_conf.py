@@ -13,8 +13,8 @@ if not ENV_FILE_PATH.is_absolute():
 # 环境变量文件示例
 ENV_EXAMPLE_FILE_PATH = BASE_PATH / ".env.example"
 
-# 日志文件路径
-LOG_DIR = BASE_PATH / "log"
+# 日志文件目录：默认 src/backend/log，可通过环境变量 LOG_DIR 覆盖
+LOG_DIR = Path(os.getenv("LOG_DIR") or BASE_PATH / "logs")
 
 # 数据资源目录
 DATA_DIR = BASE_PATH / "static"

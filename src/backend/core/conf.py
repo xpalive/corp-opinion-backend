@@ -21,6 +21,9 @@ class Settings(BaseSettings):
 
     # Env
     ENVIRONMENT: str
+    # Log
+    LOG_LEVEL: str = "INFO"
+    LOG_DIR: str | None = None
     # Database
     DATABASE_TYPE: str
     DATABASE_DRIVERNAME: str = 'postgresql+asyncpg'

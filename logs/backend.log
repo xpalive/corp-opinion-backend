@@ -1,0 +1,6 @@
+2026-12-23 17:46:47 | INFO     | backend.main:31 <module> | 项目启动成功
+2026-12-23 17:46:48 | INFO     | uvicorn.error:103 _serve | Started server process [39168]
+2026-12-23 17:46:48 | INFO     | uvicorn.error:48 startup | Waiting for application startup.
+2026-12-23 17:46:48 | INFO     | apscheduler.scheduler:214 start | Scheduler started
+2026-12-23 17:46:48 | INFO     | uvicorn.error:62 startup | Application startup complete.
+2026-12-23 17:46:48 | INFO     | uvicorn.error:234 _log_started_message | Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
