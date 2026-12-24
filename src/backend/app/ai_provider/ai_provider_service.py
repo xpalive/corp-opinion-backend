@@ -4,6 +4,7 @@ from backend.app.ai_provider.provider_registry import (
     get_provider_registry,
     load_config_template,
 )
+from backend.utils.mask_utils import SecretMasker
 
 
 class AiProviderService:
@@ -40,7 +41,7 @@ class AiProviderService:
                         config_template=load_config_template(
                             definition.config_template_path
                         ),
-                        config=row.config,
+                        config=SecretMasker.mask_config(row.config),
                         enabled=row.enabled,
                         sort=row.sort,
                     ),
@@ -58,8 +59,9 @@ class AiProviderService:
         return row
 
     async def update_config(self, id: int, config: str) -> None:
-        await self._get_registered_provider(id)
-        await self.rep.update(id, config=config)
+        row = await self._get_registered_provider(id)
+        merged_config = SecretMasker.merge_masked_config(config, row.config)
+        await self.rep.update(id, config=merged_config)
 
     async def update_enabled(self, id: int, enabled: bool) -> None:
         await self._get_registered_provider(id)

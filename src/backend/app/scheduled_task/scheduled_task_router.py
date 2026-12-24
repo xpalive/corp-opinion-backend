@@ -9,7 +9,7 @@ from backend.app.scheduled_task.scheduled_task_model import (
     TaskTypeOption,
 )
 from backend.app.scheduled_task.scheduled_task_schema import ScheduledTaskParam
-from backend.common.response_code import CustomResponse
+from backend.common.response_code import CustomResponse, CustomResponseCode
 from backend.common.response_schema import (
     ResponseModel,
     ResponseSchemaModel,
@@ -42,7 +42,7 @@ async def create(
     try:
         return response_base.success(data=await serv.create(param))
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.put("/{id}", summary="修改定时任务")
@@ -55,7 +55,7 @@ async def update(
         await serv.update(id, param)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.delete("/{id}", summary="删除定时任务")
@@ -76,7 +76,7 @@ async def start(
         await serv.start_task(id)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.post("/{id}/stop", summary="停止定时任务")
@@ -88,7 +88,7 @@ async def stop(
         await serv.stop_task(id)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.post("/{id}/run", summary="手动触发任务立即执行一次")
@@ -100,7 +100,7 @@ async def run_now(
         await serv.run_now(id)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.get("/{id}/runtime", summary="获取任务运行快照")

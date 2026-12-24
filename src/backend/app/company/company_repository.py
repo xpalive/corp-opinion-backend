@@ -2,6 +2,7 @@
 
 from sqlalchemy import CursorResult, bindparam, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.company.company_model import CompanyDB
@@ -25,10 +26,17 @@ class CompanyRepository:
         return obj
 
     async def update(self, id: int, **values) -> None:
-        await self.dbtrans.execute(
-            update(CompanyDB).where(CompanyDB.id == id).values(**values)
-        )
-        await self.dbtrans.commit()
+        try:
+            await self.dbtrans.execute(
+                update(CompanyDB).where(CompanyDB.id == id).values(**values)
+            )
+            await self.dbtrans.commit()
+        except IntegrityError as e:
+            # 唯一索引 uq_company_code_owner (company_credit_code, data_owner) 冲突
+            await self.dbtrans.rollback()
+            raise ValueError(
+                "数据重复：目标数据归属下已存在相同统一社会信用代码的企业"
+            ) from e
 
     async def del_company(self, id: int) -> int:
         stmt = delete(CompanyDB).where(CompanyDB.id == id)

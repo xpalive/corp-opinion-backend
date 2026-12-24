@@ -15,7 +15,7 @@ from backend.app.company.company_schema import (
     CompanyQueryParam,
 )
 from backend.common.pagination import DependsPagination, PageData
-from backend.common.response_code import CustomResponse
+from backend.common.response_code import CustomResponse, CustomResponseCode
 from backend.common.response_schema import (
     ResponseModel,
     ResponseSchemaModel,
@@ -51,8 +51,11 @@ async def update(
     param: Annotated[CompanyParam, Body()],
     id: int = Path(..., description="企业主键ID"),
 ) -> ResponseModel:
-    await serv.update(id, param)
-    return response_base.success()
+    try:
+        await serv.update(id, param)
+        return response_base.success()
+    except ValueError as e:
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.post("/batch_delete", summary="批量删除企业")
@@ -82,18 +85,18 @@ async def upload(
 ) -> ResponseModel:
     try:
         if not data_owner.strip():
-            return response_base.fail(res=CustomResponse(code=400, msg="请选择数据归属"))
+            return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg="请选择数据归属"))
         data = serv.parse_company_excel(file)
         if not data:
             return response_base.fail(
-                res=CustomResponse(code=400, msg="没有读到有效数据")
+                res=CustomResponse(code=CustomResponseCode.HTTP_400, msg="没有读到有效数据")
             )
         await serv.batch_insert_company(data, data_owner)
         return response_base.success(data=len(data))
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
         return response_base.fail(
-            res=CustomResponse(code=400, msg=f"导入失败：{str(e)}")
+            res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=f"导入失败：{str(e)}")
         )
 
 

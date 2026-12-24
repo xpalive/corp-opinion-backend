@@ -32,7 +32,17 @@ class CustomResponseCode(CustomCodeBase):
 class CustomResponse:
     """
     提供开放式响应状态码，而不是枚举，如果你想自定义响应信息，这可能很有用
+
+    支持直接传入 CustomResponseCode 枚举，例如：
+    CustomResponse(code=CustomResponseCode.HTTP_400, msg="参数错误")
     """
 
-    code: int
-    msg: str
+    code: int | CustomResponseCode
+    msg: str = ""
+
+    def __post_init__(self) -> None:
+        if isinstance(self.code, CustomResponseCode):
+            response_code = self.code
+            self.code = response_code.code
+            if not self.msg:
+                self.msg = response_code.msg

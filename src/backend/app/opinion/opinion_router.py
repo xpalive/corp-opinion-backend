@@ -21,7 +21,7 @@ from backend.app.opinion.opinion_schema import (
     OpinionSearchParam,
 )
 from backend.common.pagination import DependsPagination, PageData
-from backend.common.response_code import CustomResponse
+from backend.common.response_code import CustomResponse, CustomResponseCode
 from backend.common.response_schema import (
     ResponseModel,
     ResponseSchemaModel,
@@ -91,7 +91,7 @@ async def ai_analyze_detail(
         )
         return response_base.success(data=result)
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.post("/detail", summary="获取企业舆情结果详情")
@@ -102,7 +102,7 @@ async def detail(
     try:
         return response_base.success(data=await serv.detail(param))
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.get("/detail/{detail_id}/tags", summary="获取企业舆情详情标签列表")
@@ -124,7 +124,7 @@ async def add_detail_tag(
             data=await serv.add_detail_tag(detail_id, param)
         )
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.delete("/detail/tag/{id}", summary="删除企业舆情详情标签")
@@ -136,7 +136,7 @@ async def remove_detail_tag(
         await serv.remove_detail_tag(id)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.delete("/result/{id}", summary="删除企业舆情结果")
@@ -156,4 +156,4 @@ async def search(
     try:
         return response_base.success(data=await serv.search(param))
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))

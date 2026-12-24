@@ -10,7 +10,7 @@ from backend.app.ai_provider.ai_provider_schema import (
     AiProviderIconParam,
     AiProviderSortParam,
 )
-from backend.common.response_code import CustomResponse
+from backend.common.response_code import CustomResponse, CustomResponseCode
 from backend.common.response_schema import (
     ResponseModel,
     ResponseSchemaModel,
@@ -38,7 +38,7 @@ async def update_config(
         await serv.update_config(id, param.config)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.put("/{id}/enabled", summary="启用/禁用供应商")
@@ -51,7 +51,7 @@ async def update_enabled(
         await serv.update_enabled(id, param.enabled)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.put("/{id}/icon", summary="保存供应商图标")
@@ -64,7 +64,7 @@ async def update_icon(
         await serv.update_icon(id, param.icon)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
 
 
 @router.put("/{id}/sort", summary="保存供应商排序")
@@ -77,4 +77,4 @@ async def update_sort(
         await serv.update_sort(id, param.sort)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=400, msg=str(e)))
+        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
