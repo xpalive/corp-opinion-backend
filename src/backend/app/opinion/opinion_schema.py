@@ -17,6 +17,9 @@ class OpinionDetailQueryParam(OpinionQueryParam):
     company_credit_code: str | None = Field(default=None, description="统一信用代码（精准搜索）")
     search_time_start: date | None = Field(default=None, description="搜索时间开始")
     search_time_end: date | None = Field(default=None, description="搜索时间结束")
+    process_status: list[int] | None = Field(
+        default=None, description="处理状态筛选，可传多个：0未处理、1AI处理、2人员处理"
+    )
 
 
 class OpinionDetailParam(BaseModel):

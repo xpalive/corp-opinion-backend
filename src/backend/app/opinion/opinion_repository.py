@@ -69,6 +69,13 @@ class CompanyOpinionRepository:
         if query.search_time_end:
             conditions.append("r.search_time <= :search_time_end")
             params["search_time_end"] = query.search_time_end
+        if query.process_status:
+            status_keys: list[str] = []
+            for index, status in enumerate(query.process_status):
+                key = f"process_status_{index}"
+                status_keys.append(f":{key}")
+                params[key] = status
+            conditions.append(f"d.process_status IN ({', '.join(status_keys)})")
         return " AND ".join(conditions), params
 
     async def paginated_details(
@@ -175,7 +182,7 @@ class CompanyOpinionRepository:
         self, session: AsyncSession, detail_id: int
     ) -> dict | None:
         stmt = text("""
-            SELECT d.id, d.url, d.title, d.analysis_result, d.process_status,
+            SELECT d.id, d.url, d.title, d.analysis_result, d.process_status, d.version,
                    r.company_name, r.company_credit_code, r.data_category, r.ai_provider
             FROM opinion_result_detail d
             INNER JOIN opinion_result r ON r.id = d.result_id
@@ -187,18 +194,32 @@ class CompanyOpinionRepository:
         return dict(row) if row else None
 
     async def update_detail_analysis_result(
-        self, session: AsyncSession, detail_id: int, analysis_result: str
-    ) -> None:
-        await session.execute(
-            text("""
-                UPDATE opinion_result_detail
-                SET analysis_result = :analysis_result,
-                    process_status = 1,
-                    version = version + 1
-                WHERE id = :detail_id
-            """),
-            {"detail_id": detail_id, "analysis_result": analysis_result},
-        )
+        self,
+        session: AsyncSession,
+        detail_id: int,
+        version: int,
+        analysis_result: str,
+    ) -> bool:
+        """乐观锁回写 AI 分析结果并置为 AI 处理状态，返回是否更新成功"""
+        stmt = text("""
+            UPDATE opinion_result_detail
+            SET analysis_result = :analysis_result,
+                process_status = 1,
+                version = version + 1
+            WHERE id = :detail_id AND version = :version AND process_status = 0
+            RETURNING id
+        """)
+        row = (
+            await session.execute(
+                stmt,
+                {
+                    "detail_id": detail_id,
+                    "version": version,
+                    "analysis_result": analysis_result,
+                },
+            )
+        ).mappings().first()
+        return row is not None
 
     async def update_detail_tag_count(
         self,

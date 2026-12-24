@@ -13,7 +13,7 @@ from backend.app.opinion.opinion_repository import CompanyOpinionRepository
 DEEPSEEK_READ_URL_TOOL = {"type": "deepseek_read_url", "name": "deepseek_read_url"}
 
 # AI 分析最大并发数
-MAX_CONCURRENT_ANALYSIS = 5
+MAX_CONCURRENT_ANALYSIS = 20
 _analysis_semaphore = asyncio.Semaphore(MAX_CONCURRENT_ANALYSIS)
 # 按详情ID加 advisory lock，防止同一详情重复分析
 ANALYSIS_LOCK_BASE = 7_000_000_000
@@ -85,7 +85,11 @@ async def analyze_opinion_detail(
                 )
 
             serv = create_company_opinion_service(db, dbtrans)
-            await serv.update_detail_analysis_result(detail_id, analysis_result)
+            updated = await serv.update_detail_analysis_result(
+                detail_id, detail["version"], analysis_result
+            )
+            if not updated:
+                raise ValueError("数据已被修改，请重试")
             return {
                 "detail_id": detail_id,
                 "processed": True,

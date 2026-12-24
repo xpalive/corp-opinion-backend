@@ -22,7 +22,8 @@ def create_company_opinion_service(
 ) -> CompanyOpinionService:
     """构造企业舆情 Service，供接口依赖注入和定时任务等场景复用"""
     return CompanyOpinionService(
-        session=db,
+        db=db,
+        dbtrans=dbtrans,
         company_rep=CompanyRepository(db=db, dbtrans=dbtrans),
         provider_rep=AiProviderRepository(db=db, dbtrans=dbtrans),
         prompt_rep=PromptRepository(db=db, dbtrans=dbtrans),

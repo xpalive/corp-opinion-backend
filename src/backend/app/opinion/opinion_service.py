@@ -36,6 +36,7 @@ from backend.app.prompt.prompt_service import PromptService
 from backend.app.tag.tag_model import SubTagDB, TagDB
 from backend.app.tag.tag_repository import TagRepository
 from backend.common.pagination import PageData, PaginationParam
+from backend.utils.utils import page_mapper
 
 
 class CompanyOpinionService:
@@ -43,7 +44,8 @@ class CompanyOpinionService:
 
     def __init__(
         self,
-        session: AsyncSession,
+        db: AsyncSession,
+        dbtrans: AsyncSession,
         company_rep: CompanyRepository,
         provider_rep: AiProviderRepository,
         prompt_rep: PromptRepository,
@@ -53,7 +55,8 @@ class CompanyOpinionService:
         detail_tag_rep: OpinionDetailTagRepository,
         data_owner_rep: DataOwnerRepository,
     ):
-        self.session = session
+        self.db = db
+        self.dbtrans = dbtrans
         self.company_rep = company_rep
         self.provider_rep = provider_rep
         self.prompt_rep = prompt_rep
@@ -63,32 +66,22 @@ class CompanyOpinionService:
         self.detail_tag_rep = detail_tag_rep
         self.data_owner_rep = data_owner_rep
 
-    @staticmethod
-    def _build_page(
-        items: list, total: int, page_info: PaginationParam
-    ) -> PageData:
-        return PageData(
-            items=items,
-            total=total,
-            page=page_info.page,
-            size=page_info.size,
-            total_pages=(total + page_info.size - 1) // page_info.size,
-        )
-
     async def paginated(
         self, query: OpinionQueryParam, page_info: PaginationParam
     ) -> PageData[OpinionCard]:
         definition = get_provider_definition_by_name(query.ai_provider)
         if not definition:
-            return self._build_page([], 0, page_info)
+            return page_mapper.build_page_data(
+                dto_cls=OpinionCard, pagination_param=page_info
+            )
         rows = await self.opinion_rep.paginated(
-            self.session, query.data_owner, query.ai_provider, page_info
+            self.db, query.data_owner, query.ai_provider, page_info
         )
         total = await self.opinion_rep.count(
-            self.session, query.data_owner, query.ai_provider
+            self.db, query.data_owner, query.ai_provider
         )
-        return self._build_page(
-            [OpinionCard(**row) for row in rows], total, page_info
+        return page_mapper.build_page_data(
+            objs=rows, dto_cls=OpinionCard, pagination_param=page_info, total=total
         )
 
     async def detail_paginated(
@@ -96,19 +89,24 @@ class CompanyOpinionService:
     ) -> PageData[OpinionDetailItem]:
         definition = get_provider_definition_by_name(query.ai_provider)
         if not definition:
-            return self._build_page([], 0, page_info)
+            return page_mapper.build_page_data(
+                dto_cls=OpinionDetailItem, pagination_param=page_info
+            )
         rows = await self.opinion_rep.paginated_details(
-            self.session, query, page_info
+            self.db, query, page_info
         )
-        total = await self.opinion_rep.count_details(self.session, query)
-        return self._build_page(
-            [OpinionDetailItem(**row) for row in rows], total, page_info
+        total = await self.opinion_rep.count_details(self.db, query)
+        return page_mapper.build_page_data(
+            objs=rows,
+            dto_cls=OpinionDetailItem,
+            pagination_param=page_info,
+            total=total,
         )
 
     async def export_details(
         self, query: OpinionDetailQueryParam
     ) -> tuple[bytes, str]:
-        rows = await self.opinion_rep.list_details_for_export(self.session, query)
+        rows = await self.opinion_rep.list_details_for_export(self.db, query)
         data_owner = await self.data_owner_rep.get_by_code(query.data_owner)
         data_owner_name = data_owner.name if data_owner else query.data_owner
 
@@ -193,11 +191,11 @@ class CompanyOpinionService:
         return buffer.getvalue(), filename
 
     async def detail(self, param: OpinionDetailParam) -> OpinionResultDetail:
-        result = await self.opinion_rep.get_result(self.session, param.result_id)
+        result = await self.opinion_rep.get_result(self.db, param.result_id)
         if not result:
             raise ValueError("结果不存在")
         details = await self.opinion_rep.list_details(
-            self.session, param.result_id
+            self.db, param.result_id
         )
         prompt = await self.render_prompt(
             result["company_name"],
@@ -211,27 +209,27 @@ class CompanyOpinionService:
         )
 
     async def delete_result(self, result_id: int) -> None:
-        async with self.session.begin():
-            await self.opinion_rep.delete_result(self.session, result_id)
+        async with self.db.begin():
+            await self.opinion_rep.delete_result(self.db, result_id)
 
     async def update_detail_status(
         self, ids: list[int], process_status: int
     ) -> None:
-        async with self.session.begin():
+        async with self.db.begin():
             await self.opinion_rep.update_detail_status(
-                self.session, ids, process_status
+                self.db, ids, process_status
             )
 
     async def update_detail_analysis_result(
-        self, detail_id: int, analysis_result: str
-    ) -> None:
-        async with self.session.begin():
-            await self.opinion_rep.update_detail_analysis_result(
-                self.session, detail_id, analysis_result
+        self, detail_id: int, version: int, analysis_result: str
+    ) -> bool:
+        async with self.db.begin():
+            return await self.opinion_rep.update_detail_analysis_result(
+                self.db, detail_id, version, analysis_result
             )
 
     async def list_detail_tags(self, detail_id: int) -> list[OpinionDetailTag]:
-        rows = await self.detail_tag_rep.list_by_detail(self.session, detail_id)
+        rows = await self.detail_tag_rep.list_by_detail(self.db, detail_id)
         return [OpinionDetailTag(**row) for row in rows]
 
     async def add_detail_tag(
@@ -240,7 +238,7 @@ class CompanyOpinionService:
         param: OpinionDetailTagParam,
         process_status: int = 2,
     ) -> OpinionDetailTag:
-        async with self.session.begin():
+        async with self.db.begin():
             tag = await self.tag_rep.get_by_id(TagDB, param.tag_id)
             if not tag:
                 raise ValueError("一级标签不存在")
@@ -249,11 +247,11 @@ class CompanyOpinionService:
                 raise ValueError("二级标签不存在")
             if sub_tag.tag_id != tag.id:
                 raise ValueError("二级标签不属于所选一级标签")
-            detail = await self.opinion_rep.get_detail(self.session, detail_id)
+            detail = await self.opinion_rep.get_detail(self.db, detail_id)
             if not detail:
                 raise ValueError("详情不存在")
             row = await self.detail_tag_rep.add(
-                self.session,
+                self.db,
                 detail_id,
                 data_category=param.data_category,
                 tag_id=tag.id,
@@ -264,7 +262,7 @@ class CompanyOpinionService:
             if not row:
                 raise ValueError("该标签已打，请勿重复打标签")
             updated = await self.opinion_rep.update_detail_tag_count(
-                self.session,
+                self.db,
                 detail_id,
                 detail["version"],
                 1,
@@ -275,18 +273,18 @@ class CompanyOpinionService:
         return OpinionDetailTag(**row)
 
     async def remove_detail_tag(self, id: int) -> None:
-        async with self.session.begin():
-            tag_row = await self.detail_tag_rep.get_by_id(self.session, id)
+        async with self.db.begin():
+            tag_row = await self.detail_tag_rep.get_by_id(self.db, id)
             if not tag_row:
                 raise ValueError("标签不存在")
             detail = await self.opinion_rep.get_detail(
-                self.session, tag_row["detail_id"]
+                self.db, tag_row["detail_id"]
             )
             if not detail:
                 raise ValueError("详情不存在")
-            await self.detail_tag_rep.delete(self.session, id)
+            await self.detail_tag_rep.delete(self.db, id)
             updated = await self.opinion_rep.update_detail_tag_count(
-                self.session, detail["id"], detail["version"], -1, process_status=2
+                self.db, detail["id"], detail["version"], -1, process_status=2
             )
             if not updated:
                 raise ValueError("数据已被修改，请重试")
@@ -326,7 +324,7 @@ class CompanyOpinionService:
 
         # 已搜索且未到下次更新时间，直接返回已有结果
         existing = await self.opinion_rep.get_result_by_company(
-            self.session,
+            self.db,
             company.company_credit_code,
             company.data_owner,
             definition.name,

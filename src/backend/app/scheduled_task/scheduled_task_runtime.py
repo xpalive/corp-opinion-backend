@@ -51,3 +51,6 @@ class TaskRunContext:
         self.runtime.failed_companies.append(
             FailedCompany(company_name=company_name, reason=reason)
         )
+        # 失败明细最多保留最新 20 条，避免内存和运行日志无限增长
+        if len(self.runtime.failed_companies) > 20:
+            self.runtime.failed_companies = self.runtime.failed_companies[-20:]

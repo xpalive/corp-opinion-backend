@@ -5,6 +5,8 @@ from backend.common.pagination import PageData, PaginationParam
 
 class OrmMapper:
     def to_dict[S](self, obj: S) -> dict[str, S]:
+        if isinstance(obj, dict):
+            return obj
         return {c.key: getattr(obj, c.key) for c in inspect(obj).mapper.column_attrs}
 
     def to_dto[S, T](self, obj: S, dto_cls: type[T]) -> T:
@@ -20,11 +22,12 @@ class PageMapper:
 
     def build_page_data[S, T](
         self,
-        objs: list[S],
         dto_cls: type[T],
         pagination_param: PaginationParam,
-        total: int,
+        objs: list[S] | None = None,
+        total: int = 0,
     ) -> PageData[T]:
+        objs = [] if objs is None else objs
         items: list[T] = self.orm_mapper.list_to_dto(objs=objs, dto_cls=dto_cls)
         size = pagination_param.size
         page = pagination_param.page
