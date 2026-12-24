@@ -206,7 +206,8 @@ class CompanyOpinionRepository:
             SET analysis_result = :analysis_result,
                 process_status = 1,
                 version = version + 1
-            WHERE id = :detail_id AND version = :version AND process_status = 0
+            WHERE id = :detail_id AND version = :version
+              AND process_status IN (0, 1)
             RETURNING id
         """)
         row = (

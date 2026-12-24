@@ -84,9 +84,18 @@ async def analyze_opinion_detail(
                     tools=[DEEPSEEK_READ_URL_TOOL],
                 )
 
+            # 分析过程中智能体可能已调用打标签工具，导致 version/process_status 变化，
+            # 回写前需重新读取最新版本；若已被人工确认（状态 2）则拒绝覆盖
+            latest = await CompanyOpinionRepository().get_detail_analysis_info(
+                dbtrans, detail_id
+            )
+            if not latest:
+                raise ValueError("详情不存在")
+            if latest["process_status"] == 2:
+                raise ValueError("数据已被修改，请重试")
             serv = create_company_opinion_service(db, dbtrans)
             updated = await serv.update_detail_analysis_result(
-                detail_id, detail["version"], analysis_result
+                detail_id, latest["version"], analysis_result
             )
             if not updated:
                 raise ValueError("数据已被修改，请重试")
