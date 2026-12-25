@@ -13,7 +13,7 @@ class ProviderDefinition:
     name: str
     config_template_path: str
     searcher_cls: type
-    persist_repo_cls: type
+    detail_mapper_cls: type
 
 
 _PROVIDER_REGISTRY: dict[str, ProviderDefinition] = {}

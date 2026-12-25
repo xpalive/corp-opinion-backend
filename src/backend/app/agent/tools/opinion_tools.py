@@ -1,16 +1,12 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from backend.app.agent.ds_agent.tools import FunctionToolRegistry
-from backend.app.opinion import create_company_opinion_service
+from backend.app.opinion.opinion_detail_tag_service import OpinionDetailTagService
 from backend.app.opinion.opinion_model import OpinionDetailTag
 from backend.app.opinion.opinion_schema import OpinionDetailTagParam
-from backend.app.tag.tag_repository import TagRepository
 from backend.app.tag.tag_service import TagService
+from backend.database.db import open_db_transaction
 
 
-def build_opinion_tools(
-    db: AsyncSession, dbtrans: AsyncSession
-) -> FunctionToolRegistry:
+def build_opinion_tools() -> FunctionToolRegistry:
     """构建企业舆情智能体可用的本地 function call 工具"""
     registry = FunctionToolRegistry()
 
@@ -19,8 +15,8 @@ def build_opinion_tools(
         description="根据关键词数据分类(data_category)查询对应的一级、二级标签列表",
     )
     async def query_tags_by_category(data_category: str) -> dict:
-        service = TagService(TagRepository(db=dbtrans, dbtrans=dbtrans))
-        return await service.get_tag_list_by_category(data_category)
+        async with open_db_transaction() as db:
+            return await TagService().get_tag_list_by_category(db, data_category)
 
     @registry.tool(
         name="add_opinion_tag",
@@ -32,16 +28,17 @@ def build_opinion_tools(
         sub_tag_id: int,
         data_category: str,
     ) -> dict:
-        serv = create_company_opinion_service(db, dbtrans)
-        record:OpinionDetailTag = await serv.add_detail_tag(
-            detail_id,
-            OpinionDetailTagParam(
-                data_category=data_category,
-                tag_id=tag_id,
-                sub_tag_id=sub_tag_id,
-            ),
-            process_status=1,
-        )
+        async with open_db_transaction() as db:
+            record: OpinionDetailTag = await OpinionDetailTagService().add_detail_tag(
+                db,
+                detail_id,
+                OpinionDetailTagParam(
+                    data_category=data_category,
+                    tag_id=tag_id,
+                    sub_tag_id=sub_tag_id,
+                ),
+                process_status=1,
+            )
         return {
             "success": True,
             "id": record.id,

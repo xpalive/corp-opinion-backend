@@ -2,7 +2,6 @@
 
 from sqlalchemy import CursorResult, bindparam, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.company.company_model import CompanyDB
@@ -11,36 +10,27 @@ from backend.common.pagination import PaginationParam
 
 
 class CompanyRepository:
-    def __init__(self, db: AsyncSession, dbtrans: AsyncSession):
-        self.db = db
-        self.dbtrans = dbtrans
+    def __init__(self, session: AsyncSession):
+        self.session = session
 
     async def get_by_id(self, id: int) -> CompanyDB | None:
         stmt = select(CompanyDB).where(CompanyDB.id == id)
-        return (await self.db.execute(stmt)).scalar_one_or_none()
+        return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def add(self, **values) -> CompanyDB:
         obj = CompanyDB(**values)
-        self.dbtrans.add(obj)
-        await self.dbtrans.commit()
+        self.session.add(obj)
+        await self.session.flush()
         return obj
 
     async def update(self, id: int, **values) -> None:
-        try:
-            await self.dbtrans.execute(
-                update(CompanyDB).where(CompanyDB.id == id).values(**values)
-            )
-            await self.dbtrans.commit()
-        except IntegrityError as e:
-            # 唯一索引 uq_company_code_owner (company_credit_code, data_owner) 冲突
-            await self.dbtrans.rollback()
-            raise ValueError(
-                "数据重复：目标数据归属下已存在相同统一社会信用代码的企业"
-            ) from e
+        await self.session.execute(
+            update(CompanyDB).where(CompanyDB.id == id).values(**values)
+        )
 
     async def del_company(self, id: int) -> int:
         stmt = delete(CompanyDB).where(CompanyDB.id == id)
-        res = await self.dbtrans.execute(stmt)
+        res = await self.session.execute(stmt)
         # 收窄类型
         if isinstance(res, CursorResult):
             return res.rowcount
@@ -50,8 +40,7 @@ class CompanyRepository:
         if not ids:
             return 0
         stmt = delete(CompanyDB).where(CompanyDB.id.in_(ids))
-        await self.dbtrans.execute(stmt)
-        await self.dbtrans.commit()
+        await self.session.execute(stmt)
         return len(ids)
 
     async def paginated(
@@ -61,7 +50,7 @@ class CompanyRepository:
         params = {}
         stmt = self.build_filter(query, stmt, params)
 
-        res = await self.db.execute(stmt, params)
+        res = await self.session.execute(stmt, params)
         return res.scalars().all()
 
     def build_filter(self, query, stmt, params):
@@ -81,22 +70,15 @@ class CompanyRepository:
         params = {}
         stmt = self.build_filter(query, stmt, params)
 
-        return (await self.db.execute(stmt, params)).scalar_one()
+        return (await self.session.execute(stmt, params)).scalar_one()
 
     async def list_all(self, query: CompanyQueryParam | None = None) -> list[CompanyDB]:
         stmt = select(CompanyDB)
         params = {}
         stmt = self.build_filter(query, stmt, params)
 
-        res = await self.db.execute(stmt, params)
+        res = await self.session.execute(stmt, params)
         return res.scalars().all()
-
-    async def insertValues(self, data_list: list[dict], data_owner: str):
-        base_default = {"data_owner": data_owner}
-        entities = [CompanyDB(**{**base_default, **row}) for row in data_list]
-        self.dbtrans.add_all(entities)
-
-        await self.dbtrans.commit()
 
     async def onConflictDoUpdateValues(self, data_list: list[dict], data_owner: str):
         base_default = {"data_owner": data_owner}
@@ -113,5 +95,4 @@ class CompanyRepository:
             },
         )
 
-        await self.dbtrans.execute(stmt)
-        await self.dbtrans.commit()
+        await self.session.execute(stmt)

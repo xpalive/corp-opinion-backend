@@ -1,8 +1,6 @@
 import asyncio
 from datetime import datetime
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from backend.app.scheduled_task.scheduled_task_model import FailedCompany, TaskRuntime
 
 
@@ -17,13 +15,9 @@ class TaskRunContext:
         self,
         runtime: TaskRuntime,
         stop_event: asyncio.Event,
-        db: AsyncSession,
-        dbtrans: AsyncSession,
     ):
         self.runtime = runtime
         self.stop_event = stop_event
-        self.db = db
-        self.dbtrans = dbtrans
 
     def stop_requested(self) -> bool:
         return self.stop_event.is_set()

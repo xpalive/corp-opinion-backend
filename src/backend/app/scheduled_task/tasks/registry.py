@@ -42,8 +42,5 @@ def _discover_tasks() -> None:
 
 
 def get_task_registry() -> dict[str, TaskDefinition]:
-    # 延迟导入任务模块，由各模块自行调用 register_task 完成注册
-    from backend.app.scheduled_task import tasks  # noqa: F401
-
-    # _discover_tasks()
+    _discover_tasks()
     return _TASK_REGISTRY

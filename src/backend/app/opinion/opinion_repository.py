@@ -1,16 +1,23 @@
-from sqlalchemy import bindparam, text
+from sqlalchemy import bindparam, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.opinion.opinion_model import (
+    OpinionResultDB,
+    OpinionResultDetailDB,
+)
 from backend.app.opinion.opinion_schema import OpinionDetailQueryParam
 from backend.common.pagination import PaginationParam
 
 
 class CompanyOpinionRepository:
-    """企业舆情结果/详情表数据访问（无状态，会话与事务由 Service 层管理）"""
+    """企业舆情结果/详情表数据访问（不管理事务，事务由 Service 层负责）"""
+
+    def __init__(self, session: AsyncSession):
+        self.session = session
 
     async def paginated(
         self,
-        session: AsyncSession,
         data_owner: str,
         ai_provider: str,
         page_info: PaginationParam,
@@ -24,7 +31,7 @@ class CompanyOpinionRepository:
             LIMIT :limit OFFSET :offset
         """)
         rows = (
-            await session.execute(
+            await self.session.execute(
                 stmt,
                 {
                     "data_owner": data_owner,
@@ -36,16 +43,14 @@ class CompanyOpinionRepository:
         ).mappings().all()
         return [dict(row) for row in rows]
 
-    async def count(
-        self, session: AsyncSession, data_owner: str, ai_provider: str
-    ) -> int:
+    async def count(self, data_owner: str, ai_provider: str) -> int:
         stmt = text("""
             SELECT COUNT(*)
             FROM opinion_result
             WHERE data_owner = :data_owner AND ai_provider = :ai_provider
         """)
         return (
-            await session.execute(
+            await self.session.execute(
                 stmt, {"data_owner": data_owner, "ai_provider": ai_provider}
             )
         ).scalar_one()
@@ -80,7 +85,6 @@ class CompanyOpinionRepository:
 
     async def paginated_details(
         self,
-        session: AsyncSession,
         query: OpinionDetailQueryParam,
         page_info: PaginationParam,
     ) -> list[dict]:
@@ -98,12 +102,10 @@ class CompanyOpinionRepository:
         """)
         params["limit"] = page_info.limit
         params["offset"] = page_info.offset
-        rows = (await session.execute(stmt, params)).mappings().all()
+        rows = (await self.session.execute(stmt, params)).mappings().all()
         return [dict(row) for row in rows]
 
-    async def count_details(
-        self, session: AsyncSession, query: OpinionDetailQueryParam
-    ) -> int:
+    async def count_details(self, query: OpinionDetailQueryParam) -> int:
         where, params = self._detail_filter(query)
         stmt = text(f"""
             SELECT COUNT(*)
@@ -111,10 +113,10 @@ class CompanyOpinionRepository:
             INNER JOIN opinion_result_detail d ON d.result_id = r.id
             WHERE {where}
         """)
-        return (await session.execute(stmt, params)).scalar_one()
+        return (await self.session.execute(stmt, params)).scalar_one()
 
     async def list_details_for_export(
-        self, session: AsyncSession, query: OpinionDetailQueryParam
+        self, query: OpinionDetailQueryParam
     ) -> list[dict]:
         where, params = self._detail_filter(query)
         stmt = text(f"""
@@ -138,17 +140,16 @@ class CompanyOpinionRepository:
             GROUP BY d.id, r.id
             ORDER BY r.search_time DESC, r.id DESC, d.id ASC
         """)
-        rows = (await session.execute(stmt, params)).mappings().all()
+        rows = (await self.session.execute(stmt, params)).mappings().all()
         return [dict(row) for row in rows]
 
-    async def get_result(self, session: AsyncSession, id: int) -> dict | None:
+    async def get_result(self, id: int) -> dict | None:
         stmt = text("SELECT * FROM opinion_result WHERE id = :id")
-        row = (await session.execute(stmt, {"id": id})).mappings().first()
+        row = (await self.session.execute(stmt, {"id": id})).mappings().first()
         return dict(row) if row else None
 
     async def get_result_by_company(
         self,
-        session: AsyncSession,
         company_credit_code: str,
         data_owner: str,
         ai_provider: str,
@@ -160,7 +161,7 @@ class CompanyOpinionRepository:
               AND ai_provider = :ai_provider
         """)
         row = (
-            await session.execute(
+            await self.session.execute(
                 stmt,
                 {
                     "company_credit_code": company_credit_code,
@@ -171,16 +172,14 @@ class CompanyOpinionRepository:
         ).mappings().first()
         return dict(row) if row else None
 
-    async def get_detail(self, session: AsyncSession, id: int) -> dict | None:
+    async def get_detail(self, id: int) -> dict | None:
         stmt = text(
             "SELECT id, tag_count, version FROM opinion_result_detail WHERE id = :id"
         )
-        row = (await session.execute(stmt, {"id": id})).mappings().first()
+        row = (await self.session.execute(stmt, {"id": id})).mappings().first()
         return dict(row) if row else None
 
-    async def get_detail_analysis_info(
-        self, session: AsyncSession, detail_id: int
-    ) -> dict | None:
+    async def get_detail_analysis_info(self, detail_id: int) -> dict | None:
         stmt = text("""
             SELECT d.id, d.url, d.title, d.analysis_result, d.process_status, d.version,
                    r.company_name, r.company_credit_code, r.data_category, r.ai_provider
@@ -189,13 +188,12 @@ class CompanyOpinionRepository:
             WHERE d.id = :detail_id
         """)
         row = (
-            await session.execute(stmt, {"detail_id": detail_id})
+            await self.session.execute(stmt, {"detail_id": detail_id})
         ).mappings().first()
         return dict(row) if row else None
 
     async def update_detail_analysis_result(
         self,
-        session: AsyncSession,
         detail_id: int,
         version: int,
         analysis_result: str,
@@ -211,7 +209,7 @@ class CompanyOpinionRepository:
             RETURNING id
         """)
         row = (
-            await session.execute(
+            await self.session.execute(
                 stmt,
                 {
                     "detail_id": detail_id,
@@ -224,7 +222,6 @@ class CompanyOpinionRepository:
 
     async def update_detail_tag_count(
         self,
-        session: AsyncSession,
         id: int,
         version: int,
         delta: int,
@@ -240,7 +237,7 @@ class CompanyOpinionRepository:
             RETURNING id
         """)
         row = (
-            await session.execute(
+            await self.session.execute(
                 stmt,
                 {
                     "id": id,
@@ -252,34 +249,100 @@ class CompanyOpinionRepository:
         ).mappings().first()
         return row is not None
 
-    async def update_detail_status(
-        self, session: AsyncSession, ids: list[int], process_status: int
-    ) -> None:
+    async def update_detail_status(self, ids: list[int], process_status: int) -> None:
         stmt = text("""
             UPDATE opinion_result_detail
             SET process_status = :process_status, version = version + 1
             WHERE id IN :ids
         """).bindparams(bindparam("ids", expanding=True))
-        await session.execute(
+        await self.session.execute(
             stmt, {"ids": ids, "process_status": process_status}
         )
 
-    async def list_details(self, session: AsyncSession, result_id: int) -> list[dict]:
+    async def list_details(self, result_id: int) -> list[dict]:
         stmt = text("""
             SELECT * FROM opinion_result_detail
             WHERE result_id = :result_id
             ORDER BY id
         """)
         rows = (
-            await session.execute(stmt, {"result_id": result_id})
+            await self.session.execute(stmt, {"result_id": result_id})
         ).mappings().all()
         return [dict(row) for row in rows]
 
-    async def delete_result(self, session: AsyncSession, id: int) -> None:
-        await session.execute(
+    async def delete_result(self, id: int) -> None:
+        await self.session.execute(
             text("DELETE FROM opinion_result_detail WHERE result_id = :id"),
             {"id": id},
         )
-        await session.execute(
+        await self.session.execute(
             text("DELETE FROM opinion_result WHERE id = :id"), {"id": id}
         )
+
+    @staticmethod
+    def _detail_update_fields(stmt) -> dict:
+        """详情表发生冲突时需要更新的字段"""
+        return {
+            "content": stmt.excluded.content,
+            "date": stmt.excluded.date,
+            "icon": stmt.excluded.icon,
+            "image": stmt.excluded.image,
+            "title": stmt.excluded.title,
+            "type": stmt.excluded.type,
+            "video": stmt.excluded.video,
+            "web_anchor": stmt.excluded.web_anchor,
+            "website": stmt.excluded.website,
+            "extra": stmt.excluded.extra,
+        }
+
+    async def save_search_result(
+        self, result: dict, details: list[dict]
+    ) -> int:
+        """保存搜索结果及详情，调用方事务负责提交/回滚"""
+        result_stmt = insert(OpinionResultDB).values(**result)
+        result_stmt = result_stmt.on_conflict_do_update(
+            index_elements=["company_credit_code", "data_owner", "ai_provider"],
+            set_={
+                "company_id": result_stmt.excluded.company_id,
+                "company_name": result_stmt.excluded.company_name,
+                "content": result_stmt.excluded.content,
+                "finish_reason": result_stmt.excluded.finish_reason,
+                "usage": result_stmt.excluded.usage,
+                "search_time": result_stmt.excluded.search_time,
+                "next_update_time": result_stmt.excluded.next_update_time,
+                "data_category": result_stmt.excluded.data_category,
+                "prompt_id": result_stmt.excluded.prompt_id,
+            },
+        )
+        await self.session.execute(result_stmt)
+
+        # 同批次按 url 去重，避免同一次搜索的重复引用触发唯一约束冲突
+        unique_details = []
+        seen_urls: set[str] = set()
+        for detail in details:
+            url = detail.get("url")
+            if not url or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            unique_details.append(detail)
+
+        id_stmt = select(OpinionResultDB.id).where(
+            OpinionResultDB.company_credit_code == result["company_credit_code"],
+            OpinionResultDB.data_owner == result["data_owner"],
+            OpinionResultDB.ai_provider == result["ai_provider"],
+        )
+        result_id = (await self.session.execute(id_stmt)).scalar_one()
+
+        if unique_details:
+            detail_rows = []
+            for detail in unique_details:
+                row = {"extra": {}, **detail, "result_id": result_id}
+                detail_rows.append(row)
+            detail_stmt = insert(OpinionResultDetailDB).values(detail_rows)
+            detail_stmt = detail_stmt.on_conflict_do_update(
+                index_elements=["result_id", "url"],
+                set_=self._detail_update_fields(detail_stmt),
+            )
+            await self.session.execute(detail_stmt)
+
+        return result_id

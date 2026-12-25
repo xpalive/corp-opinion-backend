@@ -37,6 +37,15 @@ class FailedCompany(BaseModel):
     reason: str = Field(description="失败原因")
 
 
+class TaskExecutionInfo(BaseModel):
+    """任务执行所需的配置信息"""
+
+    id: int = Field(description="任务主键")
+    task_type: str = Field(description="任务类型")
+    config: str = Field(description="任务配置 JSON")
+    enabled: bool = Field(description="是否启用")
+
+
 class TaskRuntime(BaseModel):
     """任务运行快照"""
 

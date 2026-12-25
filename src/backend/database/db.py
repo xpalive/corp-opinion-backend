@@ -1,9 +1,8 @@
 import sys
 from collections.abc import AsyncGenerator, Mapping
-from contextlib import AbstractAsyncContextManager
-from typing import Annotated, Any
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Any
 
-from fastapi import Depends
 from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -150,20 +149,26 @@ async_db_session = create_database_async_session(
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """获取默认数据源会话"""
+    """获取默认数据源只读会话（FastAPI 路由依赖注入使用）"""
     async with async_db_session() as session:
         yield session
 
 
 async def get_db_transaction() -> AsyncGenerator[AsyncSession, None]:
-    """获取默认数据源事务会话"""
+    """获取默认数据源事务会话（FastAPI 写操作路由依赖注入使用），请求结束自动提交/异常回滚"""
     async with async_db_session.begin() as session:
         yield session
 
 
-# Session Annotated
-type CurrentSession = Annotated[AsyncSession, Depends(get_db)]
-# `scope="function"` 让事务收尾紧跟业务函数，在回包之前完成。
-type CurrentSessionTransaction = Annotated[
-    AsyncSession, Depends(get_db_transaction, scope="function")
-]
+@asynccontextmanager
+async def open_db_session() -> AsyncGenerator[AsyncSession, None]:
+    """获取默认数据源的短生命周期只读会话，供定时任务等非路由场景使用"""
+    async with async_db_session() as session:
+        yield session
+
+
+@asynccontextmanager
+async def open_db_transaction() -> AsyncGenerator[AsyncSession, None]:
+    """获取默认数据源的短生命周期写事务，供定时任务/Agent 等非路由场景使用，退出自动提交/异常回滚"""
+    async with async_db_session.begin() as session:
+        yield session

@@ -2,12 +2,11 @@ import traceback
 from typing import Annotated
 
 # Query表名参数的来源是url带的query string
-from fastapi import APIRouter, Body, File, Form, Path, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, Path, UploadFile
 from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.company import (
-    DependsCompanyService,
-)
+from backend.app.company import DependsCompanyService
 from backend.app.company.company_model import Company
 from backend.app.company.company_schema import (
     CompanyBatchDeleteParam,
@@ -21,87 +20,103 @@ from backend.common.response_schema import (
     ResponseSchemaModel,
     response_base,
 )
+from backend.database.db import get_db, get_db_transaction
 
 router = APIRouter(prefix="/company", tags=["企业"])
 
 
 @router.post("/paginated", summary="分页获取所有企业")
-# annotated 把「目标类型」和「怎么拿到这个对象的依赖规则」打包在一起；依赖是延迟执行，不是定义时立刻执行。
-# Annotated 用于封装类型及外挂信息
 async def paginated(
+    db: Annotated[AsyncSession, Depends(get_db)],
     page_info: DependsPagination,
     query: Annotated[CompanyQueryParam, Body()],
     serv: DependsCompanyService,
 ) -> ResponseSchemaModel[PageData[Company]]:
-    page: PageData[Company] = await serv.paginated(query=query, page_info=page_info)
+    page: PageData[Company] = await serv.paginated(db, query=query, page_info=page_info)
     return response_base.success(data=page)
 
 
 @router.post("", summary="新增企业")
 async def create(
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
     serv: DependsCompanyService,
     param: Annotated[CompanyParam, Body()],
 ) -> ResponseSchemaModel[int]:
-    return response_base.success(data=await serv.create(param))
+    return response_base.success(data=await serv.create(db, param))
 
 
 @router.put("/{id}", summary="修改企业")
 async def update(
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
     serv: DependsCompanyService,
     param: Annotated[CompanyParam, Body()],
     id: int = Path(..., description="企业主键ID"),
 ) -> ResponseModel:
     try:
-        await serv.update(id, param)
+        await serv.update(db, id, param)
         return response_base.success()
     except ValueError as e:
-        return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e)))
+        await db.rollback()
+        return response_base.fail(
+            res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e))
+        )
 
 
 @router.post("/batch_delete", summary="批量删除企业")
 async def batch_delete(
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
     serv: DependsCompanyService,
     param: Annotated[CompanyBatchDeleteParam, Body()],
 ) -> ResponseSchemaModel[int]:
-    return response_base.success(data=await serv.batch_delete(param.ids))
+    return response_base.success(data=await serv.batch_delete(db, param.ids))
 
 
 @router.delete("/{id}", summary="删除企业")
-# annotated 把「目标类型」和「怎么拿到这个对象的依赖规则」打包在一起；依赖是延迟执行，不是定义时立刻执行。
-# Annotated 用于封装类型及外挂信息
 async def del_company(
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
     serv: DependsCompanyService,
     id: int = Path(..., description="企业主键ID"),
 ) -> ResponseSchemaModel[int]:
-    count: int = await serv.del_company(id)
+    count: int = await serv.del_company(db, id)
     return response_base.success(data=count)
 
 
 @router.post("/upload")
 async def upload(
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
     serv: DependsCompanyService,
     file: Annotated[UploadFile, File(...)],
     data_owner: Annotated[str, Form(description="数据归属")] = "",
 ) -> ResponseModel:
     try:
         if not data_owner.strip():
-            return response_base.fail(res=CustomResponse(code=CustomResponseCode.HTTP_400, msg="请选择数据归属"))
+            return response_base.fail(
+                res=CustomResponse(
+                    code=CustomResponseCode.HTTP_400, msg="请选择数据归属"
+                )
+            )
         data = serv.parse_company_excel(file)
         if not data:
             return response_base.fail(
-                res=CustomResponse(code=CustomResponseCode.HTTP_400, msg="没有读到有效数据")
+                res=CustomResponse(
+                    code=CustomResponseCode.HTTP_400, msg="没有读到有效数据"
+                )
             )
-        await serv.batch_insert_company(data, data_owner)
+        await serv.batch_insert_company(db, data, data_owner)
         return response_base.success(data=len(data))
     except Exception as e:  # noqa: BLE001
+        await db.rollback()
         traceback.print_exc()
         return response_base.fail(
-            res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=f"导入失败：{str(e)}")
+            res=CustomResponse(
+                code=CustomResponseCode.HTTP_400, msg=f"导入失败：{str(e)}"
+            )
         )
 
 
 @router.post("/download")
 async def download(
+    db: Annotated[AsyncSession, Depends(get_db)],
     serv: DependsCompanyService,
     data_owner: Annotated[str, Form(description="数据归属")],
     tpl: Annotated[bool, Form(description="是否下载模版")],
@@ -111,7 +126,7 @@ async def download(
             datas = None
             tpl_fileName = "_tpl"
         else:
-            datas = await serv.list_all(CompanyQueryParam(data_owner=data_owner))
+            datas = await serv.list_all(db, CompanyQueryParam(data_owner=data_owner))
             tpl_fileName = ""
         output = serv.generate_company_excel(datas=datas)
         return StreamingResponse(

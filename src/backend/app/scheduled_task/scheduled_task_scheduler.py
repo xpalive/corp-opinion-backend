@@ -6,15 +6,12 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from backend.app.scheduled_task.scheduled_task_model import TaskRuntime
-from backend.app.scheduled_task.scheduled_task_repository import (
-    ScheduledTaskRepository,
-)
 from backend.app.scheduled_task.scheduled_task_runtime import (
     TaskRunContext,
     format_time,
 )
 from backend.app.scheduled_task.tasks.registry import get_task_registry
-from backend.database.db import async_db_session
+from backend.database.db import open_db_session
 
 
 def _build_cron_trigger(expression: str) -> CronTrigger:
@@ -106,6 +103,17 @@ class TaskScheduler:
             return
         runtime.status = "stopped"
 
+    def interrupt_task(self, task_id: int) -> None:
+        """中断当前正在执行的任务"""
+        runtime = self._runtimes.get(task_id)
+        if not runtime or runtime.status == "stopped":
+            raise ValueError("当前任务未启动")
+        if runtime.status == "waiting":
+            raise ValueError("当前任务处于等待中，尚未开始执行")
+        stop_event = self._stop_events.get(task_id)
+        if stop_event:
+            stop_event.set()
+
     def trigger_task(self, task_id: int) -> None:
         """手动触发立即执行一次；正在运行中时快速失败"""
         runtime = self._runtimes.get(task_id)
@@ -142,10 +150,8 @@ class TaskScheduler:
             # 上一轮未结束，本次触发直接跳过
             runtime.skipped_at = format_time()
             return
-        stop_event = self._stop_events.get(task_id)
-        if not stop_event:
-            stop_event = asyncio.Event()
-            self._stop_events[task_id] = stop_event
+        stop_event = asyncio.Event()
+        self._stop_events[task_id] = stop_event
         self._begin_round(runtime)
         await self._execute(task_id, stop_event)
 
@@ -154,31 +160,30 @@ class TaskScheduler:
         if not runtime:
             return
         try:
-            async with async_db_session() as db, async_db_session.begin() as dbtrans:
-                rep = ScheduledTaskRepository(db=db, dbtrans=dbtrans)
-                task = await rep.get_by_id(task_id)
-                if not task or not task.enabled:
-                    self._remove_job(task_id)
-                    runtime.status = "stopped"
-                    runtime.next_run_time = None
-                    return
-                definition = get_task_registry().get(task.task_type)
-                if not definition or not definition.runner:
-                    runtime.error = "不支持的任务类型"
-                    return
-                try:
-                    config = definition.config_model.model_validate(
-                        json.loads(task.config or "{}")
-                    )
-                    ctx = TaskRunContext(
-                        runtime=runtime,
-                        stop_event=stop_event,
-                        db=db,
-                        dbtrans=dbtrans,
-                    )
-                    await definition.runner(config, ctx)
-                except Exception as e:  # noqa: BLE001
-                    runtime.error = str(e)
+            # 局部导入避免 scheduler 与 service 循环导入
+            from backend.app.scheduled_task.scheduled_task_service import (
+                ScheduledTaskService,
+            )
+
+            async with open_db_session() as db:
+                task = await ScheduledTaskService().get_execution_task(db, task_id)
+            if not task or not task.enabled:
+                self._remove_job(task_id)
+                runtime.status = "stopped"
+                runtime.next_run_time = None
+                return
+            definition = get_task_registry().get(task.task_type)
+            if not definition or not definition.runner:
+                runtime.error = "不支持的任务类型"
+                return
+            try:
+                config = definition.config_model.model_validate(
+                    json.loads(task.config or "{}")
+                )
+                ctx = TaskRunContext(runtime=runtime, stop_event=stop_event)
+                await definition.runner(config, ctx)
+            except Exception as e:  # noqa: BLE001
+                runtime.error = str(e)
         except Exception as e:  # noqa: BLE001
             runtime = self._runtimes.get(task_id)
             if runtime:
@@ -213,11 +218,16 @@ class TaskScheduler:
         runtime.model_name = ""
         runtime.prompt = ""
         runtime.current_start_time = None
-        if stop_event.is_set():
-            runtime.status = "stopped"
-            runtime.next_run_time = None
-            return
         job = self._scheduler.get_job(str(task_id)) if self._scheduler else None
+        if stop_event.is_set():
+            # 仅中断本次执行：若仍在调度计划中则回到等待状态，否则为已停止
+            if job:
+                runtime.status = "waiting"
+                runtime.next_run_time = format_time(job.next_run_time)
+            else:
+                runtime.status = "stopped"
+                runtime.next_run_time = None
+            return
         if job:
             runtime.status = "waiting"
             runtime.next_run_time = format_time(job.next_run_time)

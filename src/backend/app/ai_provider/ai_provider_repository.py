@@ -5,30 +5,24 @@ from backend.app.ai_provider.ai_provider_model import AiProviderDB
 
 
 class AiProviderRepository:
-    def __init__(self, db: AsyncSession, dbtrans: AsyncSession):
-        self.db = db
-        self.dbtrans = dbtrans
+    def __init__(self, session: AsyncSession):
+        self.session = session
 
     async def list_all(self) -> list[AiProviderDB]:
         stmt = select(AiProviderDB).order_by(AiProviderDB.id)
-        return list((await self.db.execute(stmt)).scalars().all())
+        return list((await self.session.execute(stmt)).scalars().all())
 
     async def get_by_id(self, id: int) -> AiProviderDB | None:
         stmt = select(AiProviderDB).where(AiProviderDB.id == id)
-        return (await self.db.execute(stmt)).scalar_one_or_none()
-
-    async def get_by_key(self, key: str) -> AiProviderDB | None:
-        stmt = select(AiProviderDB).where(AiProviderDB.ai_key == key)
-        return (await self.db.execute(stmt)).scalar_one_or_none()
+        return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def add(self, **values) -> AiProviderDB:
         obj = AiProviderDB(**values)
-        self.dbtrans.add(obj)
-        await self.dbtrans.commit()
+        self.session.add(obj)
+        await self.session.flush()
         return obj
 
     async def update(self, id: int, **values) -> None:
-        await self.dbtrans.execute(
+        await self.session.execute(
             update(AiProviderDB).where(AiProviderDB.id == id).values(**values)
         )
-        await self.dbtrans.commit()

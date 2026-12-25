@@ -12,14 +12,11 @@ from backend.app.ai_provider.provider_registry import (
     get_provider_definition_by_name,
     get_provider_registry,
 )
-from backend.app.ai_provider.search.base_repository import BasePersistRepository
 from backend.app.company.company_repository import CompanyRepository
 from backend.app.data_owner.data_owner_repository import DataOwnerRepository
-from backend.app.opinion.opinion_detail_tag_repository import OpinionDetailTagRepository
 from backend.app.opinion.opinion_model import (
     OpinionCard,
     OpinionDetailItem,
-    OpinionDetailTag,
     OpinionReference,
     OpinionResultDetail,
 )
@@ -27,75 +24,55 @@ from backend.app.opinion.opinion_repository import CompanyOpinionRepository
 from backend.app.opinion.opinion_schema import (
     OpinionDetailParam,
     OpinionDetailQueryParam,
-    OpinionDetailTagParam,
     OpinionQueryParam,
     OpinionSearchParam,
 )
 from backend.app.prompt.prompt_repository import PromptRepository
 from backend.app.prompt.prompt_service import PromptService
-from backend.app.tag.tag_model import SubTagDB, TagDB
 from backend.app.tag.tag_repository import TagRepository
 from backend.common.pagination import PageData, PaginationParam
+from backend.database.db import open_db_session, open_db_transaction
 from backend.utils.utils import page_mapper
 
 
 class CompanyOpinionService:
     """企业舆情：编排搜索、持久化、查询、删除"""
 
-    def __init__(
+    async def paginated(
         self,
         db: AsyncSession,
-        dbtrans: AsyncSession,
-        company_rep: CompanyRepository,
-        provider_rep: AiProviderRepository,
-        prompt_rep: PromptRepository,
-        opinion_rep: CompanyOpinionRepository,
-        persist_repos: dict[str, BasePersistRepository],
-        tag_rep: TagRepository,
-        detail_tag_rep: OpinionDetailTagRepository,
-        data_owner_rep: DataOwnerRepository,
-    ):
-        self.db = db
-        self.dbtrans = dbtrans
-        self.company_rep = company_rep
-        self.provider_rep = provider_rep
-        self.prompt_rep = prompt_rep
-        self.opinion_rep = opinion_rep
-        self.persist_repos = persist_repos
-        self.tag_rep = tag_rep
-        self.detail_tag_rep = detail_tag_rep
-        self.data_owner_rep = data_owner_rep
-
-    async def paginated(
-        self, query: OpinionQueryParam, page_info: PaginationParam
+        query: OpinionQueryParam,
+        page_info: PaginationParam,
     ) -> PageData[OpinionCard]:
         definition = get_provider_definition_by_name(query.ai_provider)
         if not definition:
             return page_mapper.build_page_data(
                 dto_cls=OpinionCard, pagination_param=page_info
             )
-        rows = await self.opinion_rep.paginated(
-            self.db, query.data_owner, query.ai_provider, page_info
-        )
-        total = await self.opinion_rep.count(
-            self.db, query.data_owner, query.ai_provider
-        )
+        rep = CompanyOpinionRepository(db)
+        rows = await rep.paginated(query.data_owner, query.ai_provider, page_info)
+        total = await rep.count(query.data_owner, query.ai_provider)
         return page_mapper.build_page_data(
-            objs=rows, dto_cls=OpinionCard, pagination_param=page_info, total=total
+            objs=rows,
+            dto_cls=OpinionCard,
+            pagination_param=page_info,
+            total=total,
         )
 
     async def detail_paginated(
-        self, query: OpinionDetailQueryParam, page_info: PaginationParam
+        self,
+        db: AsyncSession,
+        query: OpinionDetailQueryParam,
+        page_info: PaginationParam,
     ) -> PageData[OpinionDetailItem]:
         definition = get_provider_definition_by_name(query.ai_provider)
         if not definition:
             return page_mapper.build_page_data(
                 dto_cls=OpinionDetailItem, pagination_param=page_info
             )
-        rows = await self.opinion_rep.paginated_details(
-            self.db, query, page_info
-        )
-        total = await self.opinion_rep.count_details(self.db, query)
+        rep = CompanyOpinionRepository(db)
+        rows = await rep.paginated_details(query, page_info)
+        total = await rep.count_details(query)
         return page_mapper.build_page_data(
             objs=rows,
             dto_cls=OpinionDetailItem,
@@ -104,10 +81,10 @@ class CompanyOpinionService:
         )
 
     async def export_details(
-        self, query: OpinionDetailQueryParam
+        self, db: AsyncSession, query: OpinionDetailQueryParam
     ) -> tuple[bytes, str]:
-        rows = await self.opinion_rep.list_details_for_export(self.db, query)
-        data_owner = await self.data_owner_rep.get_by_code(query.data_owner)
+        rows = await CompanyOpinionRepository(db).list_details_for_export(query)
+        data_owner = await DataOwnerRepository(db).get_by_code(query.data_owner)
         data_owner_name = data_owner.name if data_owner else query.data_owner
 
         workbook = Workbook()
@@ -190,14 +167,16 @@ class CompanyOpinionService:
         )
         return buffer.getvalue(), filename
 
-    async def detail(self, param: OpinionDetailParam) -> OpinionResultDetail:
-        result = await self.opinion_rep.get_result(self.db, param.result_id)
+    async def detail(
+        self, db: AsyncSession, param: OpinionDetailParam
+    ) -> OpinionResultDetail:
+        rep = CompanyOpinionRepository(db)
+        result = await rep.get_result(param.result_id)
         if not result:
             raise ValueError("结果不存在")
-        details = await self.opinion_rep.list_details(
-            self.db, param.result_id
-        )
-        prompt = await self.render_prompt(
+        details = await rep.list_details(param.result_id)
+        prompt = await self._render_prompt(
+            db,
             result["company_name"],
             result.get("data_category"),
             result.get("prompt_id"),
@@ -208,172 +187,157 @@ class CompanyOpinionService:
             references=[OpinionReference(**row) for row in details],
         )
 
-    async def delete_result(self, result_id: int) -> None:
-        async with self.db.begin():
-            await self.opinion_rep.delete_result(self.db, result_id)
+    async def delete_result(self, db: AsyncSession, result_id: int) -> None:
+        await CompanyOpinionRepository(db).delete_result(result_id)
 
     async def update_detail_status(
-        self, ids: list[int], process_status: int
+        self, db: AsyncSession, ids: list[int], process_status: int
     ) -> None:
-        async with self.db.begin():
-            await self.opinion_rep.update_detail_status(
-                self.db, ids, process_status
-            )
+        await CompanyOpinionRepository(db).update_detail_status(
+            ids, process_status
+        )
 
-    async def update_detail_analysis_result(
-        self, detail_id: int, version: int, analysis_result: str
-    ) -> bool:
-        async with self.db.begin():
-            return await self.opinion_rep.update_detail_analysis_result(
-                self.db, detail_id, version, analysis_result
-            )
+    async def complete_analysis_result(
+        self, db: AsyncSession, detail_id: int, analysis_result: str
+    ) -> None:
+        """事务内重新读取最新版本并回写 AI 分析结果"""
+        rep = CompanyOpinionRepository(db)
+        latest = await rep.get_detail_analysis_info(detail_id)
+        if not latest:
+            raise ValueError("详情不存在")
+        if latest["process_status"] == 2:
+            raise ValueError("数据已被修改，请重试")
+        updated = await rep.update_detail_analysis_result(
+            detail_id, latest["version"], analysis_result
+        )
+        if not updated:
+            raise ValueError("数据已被修改，请重试")
 
-    async def list_detail_tags(self, detail_id: int) -> list[OpinionDetailTag]:
-        rows = await self.detail_tag_rep.list_by_detail(self.db, detail_id)
-        return [OpinionDetailTag(**row) for row in rows]
+    async def get_detail_analysis_info(
+        self, db: AsyncSession, detail_id: int
+    ) -> dict | None:
+        return await CompanyOpinionRepository(db).get_detail_analysis_info(
+            detail_id
+        )
 
-    async def add_detail_tag(
-        self,
-        detail_id: int,
-        param: OpinionDetailTagParam,
-        process_status: int = 2,
-    ) -> OpinionDetailTag:
-        async with self.db.begin():
-            tag = await self.tag_rep.get_by_id(TagDB, param.tag_id)
-            if not tag:
-                raise ValueError("一级标签不存在")
-            sub_tag = await self.tag_rep.get_by_id(SubTagDB, param.sub_tag_id)
-            if not sub_tag:
-                raise ValueError("二级标签不存在")
-            if sub_tag.tag_id != tag.id:
-                raise ValueError("二级标签不属于所选一级标签")
-            detail = await self.opinion_rep.get_detail(self.db, detail_id)
-            if not detail:
-                raise ValueError("详情不存在")
-            row = await self.detail_tag_rep.add(
-                self.db,
-                detail_id,
-                data_category=param.data_category,
-                tag_id=tag.id,
-                tag_name=tag.name,
-                sub_tag_id=sub_tag.id,
-                sub_tag_name=sub_tag.name,
-            )
-            if not row:
-                raise ValueError("该标签已打，请勿重复打标签")
-            updated = await self.opinion_rep.update_detail_tag_count(
-                self.db,
-                detail_id,
-                detail["version"],
-                1,
-                process_status=process_status,
-            )
-            if not updated:
-                raise ValueError("数据已被修改，请重试")
-        return OpinionDetailTag(**row)
-
-    async def remove_detail_tag(self, id: int) -> None:
-        async with self.db.begin():
-            tag_row = await self.detail_tag_rep.get_by_id(self.db, id)
-            if not tag_row:
-                raise ValueError("标签不存在")
-            detail = await self.opinion_rep.get_detail(
-                self.db, tag_row["detail_id"]
-            )
-            if not detail:
-                raise ValueError("详情不存在")
-            await self.detail_tag_rep.delete(self.db, id)
-            updated = await self.opinion_rep.update_detail_tag_count(
-                self.db, detail["id"], detail["version"], -1, process_status=2
-            )
-            if not updated:
-                raise ValueError("数据已被修改，请重试")
-
-    async def _resolve_keyword_names(self, data_category: str | None) -> str | None:
+    async def _resolve_keyword_names(
+        self, session: AsyncSession, data_category: str | None
+    ) -> str | None:
         """关键词数据分类转换为下属二级标签名称"""
         if not data_category:
             return None
-        sub_tags = await self.tag_rep.list_sub_tags_by_category(data_category)
+        sub_tags = await TagRepository(session).list_sub_tags_by_category(
+            data_category
+        )
         return ",".join(tag.name for tag in sub_tags) or None
 
-    async def render_prompt(
-        self, company_name: str, data_category: str | None, prompt_id: int | None
+    async def _render_prompt(
+        self,
+        session: AsyncSession,
+        company_name: str,
+        data_category: str | None,
+        prompt_id: int | None,
     ) -> str | None:
-        """根据企业名称、关键词数据分类、提示词主键还原搜索时传入的提示词"""
         if not prompt_id:
             return company_name
-        prompt = await self.prompt_rep.get_by_id(prompt_id)
+        prompt = await PromptRepository(session).get_by_id(prompt_id)
         if not prompt:
             return None
         placeholders = [company_name]
-        keyword_names = await self._resolve_keyword_names(data_category)
+        keyword_names = await self._resolve_keyword_names(session, data_category)
         if keyword_names:
             placeholders.append(keyword_names)
         return PromptService.replace_placeholders(prompt.content, placeholders)
 
     async def search(self, param: OpinionSearchParam) -> int:
-        company = await self.company_rep.get_by_id(param.company_id)
-        if not company:
-            raise ValueError("企业不存在")
-        provider = await self.provider_rep.get_by_id(param.provider_id)
-        if not provider:
-            raise ValueError("供应商不存在")
-        definition = get_provider_registry().get(provider.ai_key)
-        if not definition:
-            raise ValueError("不支持的搜索供应商")
+        async with open_db_session() as session:
+            company = await CompanyRepository(session).get_by_id(param.company_id)
+            if not company:
+                raise ValueError("企业不存在")
+            provider = await AiProviderRepository(session).get_by_id(param.provider_id)
+            if not provider:
+                raise ValueError("供应商不存在")
+            definition = get_provider_registry().get(provider.ai_key)
+            if not definition:
+                raise ValueError("不支持的搜索供应商")
 
-        # 已搜索且未到下次更新时间，直接返回已有结果
-        existing = await self.opinion_rep.get_result_by_company(
-            self.db,
-            company.company_credit_code,
-            company.data_owner,
-            definition.name,
-        )
-        if existing and not param.force:
-            next_update_time = existing["next_update_time"]
-            if isinstance(next_update_time, str):
-                next_update_time = date.fromisoformat(str(next_update_time)[:10])
-            if date.today() < next_update_time:
-                return existing["id"]
-
-        keyword_names = await self._resolve_keyword_names(param.data_category)
-
-        if param.prompt_id:
-            prompt = await self.prompt_rep.get_by_id(param.prompt_id)
-            if not prompt:
-                raise ValueError("提示词不存在")
-            placeholders = [company.company_name]
-            if keyword_names:
-                placeholders.append(keyword_names)
-            content = PromptService.replace_placeholders(
-                prompt.content, placeholders
+            # 已搜索且未到下次更新时间，直接返回已有结果
+            existing = await CompanyOpinionRepository(session).get_result_by_company(
+                company.company_credit_code,
+                company.data_owner,
+                definition.name,
             )
-            role = "system" if prompt.prompt_type == "系统提示词" else "user"
-        else:
-            content = company.company_name
-            role = "user"
-        searcher = definition.searcher_cls(json.loads(provider.config))
+            if existing and not param.force:
+                next_update_time = existing["next_update_time"]
+                if isinstance(next_update_time, str):
+                    next_update_time = date.fromisoformat(
+                        str(next_update_time)[:10]
+                    )
+                if date.today() < next_update_time:
+                    return existing["id"]
+
+            keyword_names = await self._resolve_keyword_names(session, param.data_category)
+
+            if param.prompt_id:
+                prompt = await PromptRepository(session).get_by_id(param.prompt_id)
+                if not prompt:
+                    raise ValueError("提示词不存在")
+                placeholders = [company.company_name]
+                if keyword_names:
+                    placeholders.append(keyword_names)
+                content = PromptService.replace_placeholders(
+                    prompt.content, placeholders
+                )
+                role = "system" if prompt.prompt_type == "系统提示词" else "user"
+            else:
+                content = company.company_name
+                role = "user"
+
+        company_id = company.id
+        company_name = company.company_name
+        company_credit_code = company.company_credit_code
+        data_owner = company.data_owner
+        provider_key = provider.ai_key
+        provider_config = provider.config
+        provider_name = definition.name
+        searcher_cls = definition.searcher_cls
+
+        searcher = searcher_cls(json.loads(provider_config))
+        
+        # ai search
         search_result = await searcher.search(content, role)
 
         today = date.today()
         result = {
-            "company_id": company.id,
-            "company_name": company.company_name,
-            "company_credit_code": company.company_credit_code,
+            "company_id": company_id,
+            "company_name": company_name,
+            "company_credit_code": company_credit_code,
             "content": search_result.content,
             "finish_reason": search_result.finish_reason,
             "usage": search_result.usage,
-            "data_owner": company.data_owner,
-            "ai_provider": definition.name,
+            "data_owner": data_owner,
+            "ai_provider": provider_name,
             "search_time": today,
             "next_update_time": today + timedelta(days=param.next_update_days),
             "data_category": param.data_category,
             "prompt_id": param.prompt_id,
         }
-        persist_rep = self.persist_repos.get(provider.ai_key)
-        if not persist_rep:
+        return await self._save_search_result(
+            provider_key, result, search_result.references
+        )
+
+    async def _save_search_result(
+        self,
+        provider_key: str,
+        result: dict,
+        references: list[dict],
+    ) -> int:
+        definition = get_provider_registry().get(provider_key)
+        if not definition or not definition.detail_mapper_cls:
             raise ValueError("未配置该供应商的持久化实现")
-        details = [
-            persist_rep.build_detail(ref) for ref in search_result.references
-        ]
-        return await persist_rep.save(result, details)
+        async with open_db_transaction() as session:
+            mapper = definition.detail_mapper_cls()
+            details = [mapper.build_detail(ref) for ref in references]
+            return await CompanyOpinionRepository(session).save_search_result(
+                result, details
+            )

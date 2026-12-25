@@ -1,12 +1,14 @@
 from pydantic import BaseModel, Field
 
 from backend.app.agent.ds_agent.opinion_analyzer import analyze_opinion_detail
-from backend.app.opinion import create_company_opinion_service
+from backend.app.ai_provider.ai_provider_service import AiProviderService
+from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.app.opinion.opinion_model import OpinionDetailItem
 from backend.app.opinion.opinion_schema import OpinionDetailQueryParam
 from backend.app.scheduled_task.scheduled_task_runtime import TaskRunContext
 from backend.app.scheduled_task.tasks.registry import TaskDefinition, register_task
 from backend.common.pagination import PageData, PaginationParam
+from backend.database.db import open_db_session
 
 
 class OpinionAiAnalysisTaskConfig(BaseModel):
@@ -19,8 +21,9 @@ class OpinionAiAnalysisTaskConfig(BaseModel):
 async def run_opinion_ai_analysis(
     config: OpinionAiAnalysisTaskConfig, ctx: TaskRunContext
 ) -> None:
-    serv = create_company_opinion_service(ctx.db, ctx.dbtrans)
-    provider = await serv.provider_rep.get_by_id(config.provider_id)
+    serv = CompanyOpinionService()
+    async with open_db_session() as db:
+        provider = await AiProviderService().get_by_id(db, config.provider_id)
     if not provider:
         raise ValueError("AI搜索供应商不存在")
 
@@ -33,9 +36,10 @@ async def run_opinion_ai_analysis(
     page_indx: int = 1
     page_size: int = 10
     attempted_ids: set[int] = set()
-    pageData: PageData[OpinionDetailItem] = await serv.detail_paginated(
-        query=param, page_info=PaginationParam(page=page_indx, size=page_size)
-    )
+    async with open_db_session() as db:
+        pageData: PageData[OpinionDetailItem] = await serv.detail_paginated(
+            db, query=param, page_info=PaginationParam(page=page_indx, size=page_size)
+        )
     count: int = 0
     while (
         not ctx.stop_requested()
@@ -47,24 +51,25 @@ async def run_opinion_ai_analysis(
         pending = [item for item in records if item.id not in attempted_ids]
         if not pending:
             break
-        for item in enumerate(pending, start=1):
+        for item in pending:
             if ctx.stop_requested():
                 break
             attempted_ids.add(item.id)
             count += 1
             ctx.set_current(count, pageData.total, item.company_name, "", "")
             try:
-                await analyze_opinion_detail(
-                    db=ctx.db, dbtrans=ctx.dbtrans, detail_id=item.id
-                )
+                await analyze_opinion_detail(detail_id=item.id)
                 ctx.mark_success()
             except Exception as e:  # noqa: BLE001
                 ctx.mark_failed(item.company_name, str(e))
 
         page_indx += 1
-        pageData: PageData[OpinionDetailItem] = await serv.detail_paginated(
-            query=param, page_info=PaginationParam(page=page_indx, size=page_size)
-        )
+        async with open_db_session() as db:
+            pageData = await serv.detail_paginated(
+                db,
+                query=param,
+                page_info=PaginationParam(page=page_indx, size=page_size),
+            )
 
     attempted_ids.clear()
 

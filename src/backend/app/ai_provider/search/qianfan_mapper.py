@@ -1,7 +1,4 @@
-from backend.app.ai_provider.search.base_repository import BasePersistRepository
-
-
-class QianfanPersistRepository(BasePersistRepository):
+class QianfanDetailMapper:
     """百度千帆搜索结果详情字段映射"""
 
     def build_detail(self, ref: dict) -> dict:

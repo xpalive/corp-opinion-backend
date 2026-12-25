@@ -2,8 +2,10 @@ from io import BytesIO
 
 import pandas as pd
 from fastapi import UploadFile
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.company.company_model import Company, CompanyDB
+from backend.app.company.company_model import Company
 from backend.app.company.company_repository import CompanyRepository
 from backend.app.company.company_schema import CompanyParam, CompanyQueryParam
 from backend.common.pagination import PageData, PaginationParam
@@ -11,9 +13,6 @@ from backend.utils.utils import orm_mapper, page_mapper
 
 
 class CompanyService:
-    def __init__(self, rep: CompanyRepository):
-        self.rep = rep
-
     def parse_company_excel(self, file: UploadFile) -> list[dict]:
         if not file.filename.lower().endswith(".xlsx"):
             raise ValueError("仅支持 .xlsx 文件")
@@ -50,35 +49,54 @@ class CompanyService:
 
         return df.to_dict("records")
 
-    async def batch_insert_company(self, data_list: list[dict], data_owner: str):
-        await self.rep.onConflictDoUpdateValues(data_list, data_owner)
-        
-    async def del_company(self, id: int) -> int:
-        return await self.rep.del_company(id)
+    async def batch_insert_company(
+        self, db: AsyncSession, data_list: list[dict], data_owner: str
+    ):
+        await CompanyRepository(db).onConflictDoUpdateValues(
+            data_list, data_owner
+        )
 
-    async def batch_delete(self, ids: list[int]) -> int:
-        return await self.rep.del_companies(ids)
+    async def del_company(self, db: AsyncSession, id: int) -> int:
+        return await CompanyRepository(db).del_company(id)
 
-    async def create(self, param: CompanyParam) -> int:
-        obj = await self.rep.add(**param.model_dump())
+    async def batch_delete(self, db: AsyncSession, ids: list[int]) -> int:
+        return await CompanyRepository(db).del_companies(ids)
+
+    async def create(self, db: AsyncSession, param: CompanyParam) -> int:
+        obj = await CompanyRepository(db).add(**param.model_dump())
         return obj.id
 
-    async def update(self, id: int, param: CompanyParam) -> None:
-        await self.rep.update(id, **param.model_dump())
+    async def update(
+        self, db: AsyncSession, id: int, param: CompanyParam
+    ) -> None:
+        try:
+            await CompanyRepository(db).update(id, **param.model_dump())
+        except IntegrityError as e:
+            # 唯一索引 uq_company_code_owner (company_credit_code, data_owner) 冲突
+            # PostgreSQL 唯一索引或主键冲突 编码 23505
+            if getattr(getattr(e, "orig", None), "sqlstate", None) != "23505":
+                raise
+            raise ValueError(
+                "数据重复：目标数据归属下已存在相同统一社会信用代码的企业"
+            ) from e
 
     async def paginated(
-        self, query: CompanyQueryParam, page_info: PaginationParam
+        self,
+        db: AsyncSession,
+        query: CompanyQueryParam,
+        page_info: PaginationParam,
     ) -> PageData[Company]:
-        objs: list[CompanyDB] = await self.rep.paginated(
-            query=query, page_info=page_info
-        )
-        count: int = await self.rep.count(query=query)
+        rep = CompanyRepository(db)
+        objs = await rep.paginated(query=query, page_info=page_info)
+        count = await rep.count(query=query)
         return page_mapper.build_page_data(
             objs=objs, dto_cls=Company, pagination_param=page_info, total=count
         )
 
-    async def list_all(self, query: CompanyQueryParam | None = None) -> list[CompanyDB]:
-        records = await self.rep.list_all(query=query)
+    async def list_all(
+        self, db: AsyncSession, query: CompanyQueryParam | None = None
+    ) -> list[Company]:
+        records = await CompanyRepository(db).list_all(query=query)
         return orm_mapper.list_to_dto(objs=records, dto_cls=Company)
 
     def generate_company_excel(self, datas: list[Company] | None = None) -> BytesIO:

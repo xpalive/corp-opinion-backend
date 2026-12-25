@@ -6,9 +6,8 @@ from backend.common.pagination import PaginationParam
 
 
 class PromptRepository:
-    def __init__(self, db: AsyncSession, dbtrans: AsyncSession):
-        self.db = db
-        self.dbtrans = dbtrans
+    def __init__(self, session: AsyncSession):
+        self.session = session
 
     async def paginated(self, page_info: PaginationParam) -> list[PromptDB]:
         stmt = (
@@ -17,11 +16,11 @@ class PromptRepository:
             .offset(page_info.offset)
             .limit(page_info.limit)
         )
-        return list((await self.db.execute(stmt)).scalars().all())
+        return list((await self.session.execute(stmt)).scalars().all())
 
     async def count(self) -> int:
         stmt = select(func.count()).select_from(PromptDB)
-        return (await self.db.execute(stmt)).scalar_one()
+        return (await self.session.execute(stmt)).scalar_one()
 
     async def list_by_owner(self, data_owner: str) -> list[PromptDB]:
         stmt = (
@@ -31,11 +30,11 @@ class PromptRepository:
             )
             .order_by(PromptDB.sort, PromptDB.id)
         )
-        return list((await self.db.execute(stmt)).scalars().all())
+        return list((await self.session.execute(stmt)).scalars().all())
 
     async def get_by_id(self, id: int) -> PromptDB | None:
         stmt = select(PromptDB).where(PromptDB.id == id)
-        return (await self.db.execute(stmt)).scalar_one_or_none()
+        return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def find_neighbor(self, current: PromptDB, direction: str) -> PromptDB | None:
         stmt = select(PromptDB)
@@ -47,34 +46,31 @@ class PromptRepository:
             stmt = stmt.where(PromptDB.sort > current.sort).order_by(
                 PromptDB.sort.asc(), PromptDB.id.asc()
             )
-        return (await self.db.execute(stmt.limit(1))).scalar_one_or_none()
+        return (await self.session.execute(stmt.limit(1))).scalar_one_or_none()
 
     async def swap_sorts(self, first: PromptDB, second: PromptDB) -> None:
-        await self.dbtrans.execute(
+        await self.session.execute(
             update(PromptDB).where(PromptDB.id == first.id).values(sort=second.sort)
         )
-        await self.dbtrans.execute(
+        await self.session.execute(
             update(PromptDB).where(PromptDB.id == second.id).values(sort=first.sort)
         )
-        await self.dbtrans.commit()
 
     async def max_sort(self) -> int:
         stmt = select(func.max(PromptDB.sort))
-        value = (await self.db.execute(stmt)).scalar_one_or_none()
+        value = (await self.session.execute(stmt)).scalar_one_or_none()
         return value if value is not None else -1
 
     async def add(self, **values) -> PromptDB:
         obj = PromptDB(**values)
-        self.dbtrans.add(obj)
-        await self.dbtrans.commit()
+        self.session.add(obj)
+        await self.session.flush()
         return obj
 
     async def update(self, id: int, **values) -> None:
-        await self.dbtrans.execute(
+        await self.session.execute(
             update(PromptDB).where(PromptDB.id == id).values(**values)
         )
-        await self.dbtrans.commit()
 
     async def delete(self, id: int) -> None:
-        await self.dbtrans.execute(delete(PromptDB).where(PromptDB.id == id))
-        await self.dbtrans.commit()
+        await self.session.execute(delete(PromptDB).where(PromptDB.id == id))

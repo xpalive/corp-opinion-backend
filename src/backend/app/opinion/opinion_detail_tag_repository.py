@@ -3,11 +3,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class OpinionDetailTagRepository:
-    """企业舆情详情标签关联表（opinion_result_detail_tag）数据访问（无状态，会话与事务由 Service 层管理）"""
+    """企业舆情详情标签关联表（opinion_result_detail_tag）数据访问（不管理事务）"""
 
-    async def list_by_detail(
-        self, session: AsyncSession, detail_id: int
-    ) -> list[dict]:
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    async def list_by_detail(self, detail_id: int) -> list[dict]:
         stmt = text("""
             SELECT id, detail_id, data_category, tag_id, tag_name, sub_tag_id, sub_tag_name
             FROM opinion_result_detail_tag
@@ -15,22 +16,23 @@ class OpinionDetailTagRepository:
             ORDER BY id
         """)
         rows = (
-            await session.execute(stmt, {"detail_id": detail_id})
+            await self.session.execute(stmt, {"detail_id": detail_id})
         ).mappings().all()
         return [dict(row) for row in rows]
 
-    async def get_by_id(self, session: AsyncSession, id: int) -> dict | None:
+    async def get_by_id(self, id: int) -> dict | None:
         stmt = text("""
             SELECT id, detail_id, data_category, tag_id, tag_name, sub_tag_id, sub_tag_name
             FROM opinion_result_detail_tag
             WHERE id = :id
         """)
-        row = (await session.execute(stmt, {"id": id})).mappings().first()
+        row = (
+            await self.session.execute(stmt, {"id": id})
+        ).mappings().first()
         return dict(row) if row else None
 
     async def add(
         self,
-        session: AsyncSession,
         detail_id: int,
         *,
         data_category: str,
@@ -48,7 +50,7 @@ class OpinionDetailTagRepository:
             RETURNING id, detail_id, data_category, tag_id, tag_name, sub_tag_id, sub_tag_name
         """)
         row = (
-            await session.execute(
+            await self.session.execute(
                 stmt,
                 {
                     "detail_id": detail_id,
@@ -62,7 +64,7 @@ class OpinionDetailTagRepository:
         ).mappings().first()
         return dict(row) if row else None
 
-    async def delete(self, session: AsyncSession, id: int) -> None:
-        await session.execute(
+    async def delete(self, id: int) -> None:
+        await self.session.execute(
             text("DELETE FROM opinion_result_detail_tag WHERE id = :id"), {"id": id}
         )

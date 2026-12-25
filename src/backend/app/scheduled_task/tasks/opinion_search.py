@@ -1,11 +1,15 @@
 from pydantic import BaseModel, Field
 
+from backend.app.ai_provider.ai_provider_service import AiProviderService
 from backend.app.company.company_schema import CompanyQueryParam
-from backend.app.opinion import create_company_opinion_service
+from backend.app.company.company_service import CompanyService
 from backend.app.opinion.opinion_schema import OpinionSearchParam
+from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.app.prompt.prompt_service import PromptService
 from backend.app.scheduled_task.scheduled_task_runtime import TaskRunContext
 from backend.app.scheduled_task.tasks.registry import TaskDefinition, register_task
+from backend.app.tag.tag_service import TagService
+from backend.database.db import open_db_session
 
 
 class OpinionSearchTaskConfig(BaseModel):
@@ -20,19 +24,22 @@ class OpinionSearchTaskConfig(BaseModel):
 async def run_opinion_search(
     config: OpinionSearchTaskConfig, ctx: TaskRunContext
 ) -> None:
-    serv = create_company_opinion_service(ctx.db, ctx.dbtrans)
+    serv = CompanyOpinionService()
 
-    provider = await serv.provider_rep.get_by_id(config.provider_id)
-    if not provider:
-        raise ValueError("AI搜索供应商不存在")
-    prompt = await serv.prompt_rep.get_by_id(config.prompt_id)
-    if not prompt:
-        raise ValueError("提示词不存在")
+    async with open_db_session() as db:
+        provider = await AiProviderService().get_by_id(db, config.provider_id)
+        if not provider:
+            raise ValueError("AI搜索供应商不存在")
+        prompt = await PromptService().get_by_id(db, config.prompt_id)
+        if not prompt:
+            raise ValueError("提示词不存在")
 
-    companies = await serv.company_rep.list_all(
-        CompanyQueryParam(data_owner=config.data_owner)
-    )
-    subs = await serv.tag_rep.list_sub_tags_by_category(config.data_category)
+        companies = await CompanyService().list_all(
+            db, CompanyQueryParam(data_owner=config.data_owner)
+        )
+        subs = await TagService().list_sub_tags_by_category(
+            db, config.data_category
+        )
     keyword = ",".join(sub.name for sub in subs)
     total = len(companies)
     for index, company in enumerate(companies, start=1):
@@ -50,7 +57,7 @@ async def run_opinion_search(
                     provider_id=config.provider_id,
                     prompt_id=config.prompt_id,
                     data_category=config.data_category or None,
-                )
+                ),
             )
             ctx.mark_success()
         except Exception as e:  # noqa: BLE001
