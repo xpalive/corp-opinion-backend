@@ -83,6 +83,7 @@ class OpinionDetailItem(BaseModel):
     prompt_id: int | None = Field(default=None, description="搜索时使用的提示词主键")
     url: str = Field(description="链接")
     title: str | None = Field(default=None, description="标题")
+    content: str | None = Field(default=None, description="网页内容整理总结")
     tag_count: int = Field(default=0, description="已打标签数量")
     analysis_result: str | None = Field(default=None, description="网页内容 AI 分析结果")
     process_status: int = Field(

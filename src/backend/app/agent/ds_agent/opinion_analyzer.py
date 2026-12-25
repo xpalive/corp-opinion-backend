@@ -1,4 +1,6 @@
 import asyncio
+import json
+import re
 
 from backend.app.agent.ds_agent.client import DeepSeekAgentClient
 from backend.app.agent.ds_agent.prompts import OPINION_ANALYZER_SYSTEM_PROMPT
@@ -10,10 +12,47 @@ from backend.database.db import open_db_session, open_db_transaction
 DEEPSEEK_READ_URL_TOOL = {"type": "deepseek_read_url", "name": "deepseek_read_url"}
 
 # AI 分析最大并发数
-MAX_CONCURRENT_ANALYSIS = 20
+MAX_CONCURRENT_ANALYSIS = 25
 _analysis_semaphore = asyncio.Semaphore(MAX_CONCURRENT_ANALYSIS)
 # 进程内按详情ID互斥，防止同一详情重复分析（当前为单进程部署，不占用数据库连接）
 _detail_locks: dict[int, asyncio.Lock] = {}
+# 分析结果与网页内容总结的最大字数
+MAX_ANALYSIS_TEXT_LENGTH = 3000
+
+
+def _parse_analysis_output(raw: str) -> tuple[str, str | None]:
+    """解析模型输出的 JSON，返回（分析结果，网页内容整理总结）
+
+    解析失败时退回为纯文本分析结果，不写入内容总结
+    """
+    text = raw.strip()
+    fence_match = re.match(
+        r"^```(?:json)?\s*(.*?)\s*```$", text, flags=re.DOTALL | re.IGNORECASE
+    )
+    if fence_match:
+        text = fence_match.group(1).strip()
+
+    data = None
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start != -1 and end > start:
+            try:
+                data = json.loads(text[start : end + 1])
+            except json.JSONDecodeError:
+                data = None
+
+    if isinstance(data, dict) and isinstance(data.get("analysis_result"), str):
+        analysis_result = data["analysis_result"].strip()[:MAX_ANALYSIS_TEXT_LENGTH]
+        summary = data.get("content_summary")
+        content_summary = (
+            summary.strip()[:MAX_ANALYSIS_TEXT_LENGTH]
+            if isinstance(summary, str) and summary.strip()
+            else None
+        )
+        return analysis_result, content_summary
+    return text[:MAX_ANALYSIS_TEXT_LENGTH], None
 
 
 async def analyze_opinion_detail(
@@ -64,16 +103,18 @@ async def analyze_opinion_detail(
             ]
 
             async with DeepSeekAgentClient(tools=tool_registry, model=model) as client:
-                analysis_result = await client.chat(
+                raw_result = await client.chat(
                     messages,
                     tools=[DEEPSEEK_READ_URL_TOOL],
                 )
+            analysis_result, content_summary = _parse_analysis_output(raw_result)
 
             # 分析过程中智能体可能已调用打标签工具，导致 version/process_status 变化，
-            # 回写时在同一事务内重新读取最新版本；若已被人工确认（状态 2）则拒绝覆盖
+            # 回写时在同一事务内重新读取最新版本；若已被人工确认（状态 2）则拒绝覆盖；
+            # 最新标签数大于 0 时同时将网页内容整理总结覆盖写入 content 字段
             async with open_db_transaction() as tx:
                 await CompanyOpinionService().complete_analysis_result(
-                    tx, detail_id, analysis_result
+                    tx, detail_id, analysis_result, content_summary
                 )
             return {
                 "detail_id": detail_id,

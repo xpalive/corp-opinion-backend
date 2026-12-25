@@ -106,7 +106,7 @@ class CompanyOpinionRepository:
             SELECT d.id, d.result_id,
                    r.company_name, r.company_credit_code, r.data_owner, r.ai_provider,
                    r.search_time, r.next_update_time, r.data_category, r.prompt_id,
-                   d.url, d.title, d.tag_count, d.analysis_result, d.process_status
+                   d.url, d.title, d.content, d.tag_count, d.analysis_result, d.process_status
             FROM opinion_result r
             INNER JOIN opinion_result_detail d ON d.result_id = r.id
             WHERE {where}
@@ -195,6 +195,7 @@ class CompanyOpinionRepository:
     async def get_detail_analysis_info(self, detail_id: int) -> dict | None:
         stmt = text("""
             SELECT d.id, d.url, d.title, d.analysis_result, d.process_status, d.version,
+                   d.tag_count,
                    r.company_name, r.company_credit_code, r.data_category, r.ai_provider
             FROM opinion_result_detail d
             INNER JOIN opinion_result r ON r.id = d.result_id
@@ -210,11 +211,16 @@ class CompanyOpinionRepository:
         detail_id: int,
         version: int,
         analysis_result: str,
+        content: str | None = None,
     ) -> bool:
-        """乐观锁回写 AI 分析结果并置为 AI 处理状态，返回是否更新成功"""
+        """乐观锁回写 AI 分析结果并置为 AI 处理状态，返回是否更新成功
+
+        传入 content 时同步覆盖详情内容（网页内容整理总结）
+        """
         stmt = text("""
             UPDATE opinion_result_detail
             SET analysis_result = :analysis_result,
+                content = COALESCE(:content, content),
                 process_status = 1,
                 version = version + 1
             WHERE id = :detail_id AND version = :version
@@ -228,6 +234,7 @@ class CompanyOpinionRepository:
                     "detail_id": detail_id,
                     "version": version,
                     "analysis_result": analysis_result,
+                    "content": content,
                 },
             )
         ).mappings().first()

@@ -198,17 +198,29 @@ class CompanyOpinionService:
         )
 
     async def complete_analysis_result(
-        self, db: AsyncSession, detail_id: int, analysis_result: str
+        self,
+        db: AsyncSession,
+        detail_id: int,
+        analysis_result: str,
+        content_summary: str | None = None,
     ) -> None:
-        """事务内重新读取最新版本并回写 AI 分析结果"""
+        """事务内重新读取最新版本并回写 AI 分析结果
+
+        最新标签数大于 0 时，将网页内容整理总结覆盖写入详情 content 字段
+        """
         rep = CompanyOpinionRepository(db)
         latest = await rep.get_detail_analysis_info(detail_id)
         if not latest:
             raise ValueError("详情不存在")
         if latest["process_status"] == 2:
             raise ValueError("数据已被修改，请重试")
+        content = (
+            content_summary
+            if latest["tag_count"] > 0 and content_summary
+            else None
+        )
         updated = await rep.update_detail_analysis_result(
-            detail_id, latest["version"], analysis_result
+            detail_id, latest["version"], analysis_result, content=content
         )
         if not updated:
             raise ValueError("数据已被修改，请重试")
