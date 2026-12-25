@@ -50,8 +50,8 @@ class CompanyOpinionService:
                 dto_cls=OpinionCard, pagination_param=page_info
             )
         rep = CompanyOpinionRepository(db)
-        rows = await rep.paginated(query.data_owner, query.ai_provider, page_info)
-        total = await rep.count(query.data_owner, query.ai_provider)
+        rows = await rep.paginated(query, page_info)
+        total = await rep.count(query)
         return page_mapper.build_page_data(
             objs=rows,
             dto_cls=OpinionCard,

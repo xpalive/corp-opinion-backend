@@ -8,15 +8,15 @@ class OpinionQueryParam(BaseModel):
 
     data_owner: str = Field(description="数据归属")
     ai_provider: str = Field(description="AI搜索供应商")
+    company_name: str | None = Field(default=None, description="企业名称（模糊搜索）")
+    company_credit_code: str | None = Field(default=None, description="统一信用代码（精准搜索）")
+    search_time_start: date | None = Field(default=None, description="搜索时间开始")
+    search_time_end: date | None = Field(default=None, description="搜索时间结束")
 
 
 class OpinionDetailQueryParam(OpinionQueryParam):
     """企业舆情详情分页查询参数"""
 
-    company_name: str | None = Field(default=None, description="企业名称（模糊搜索）")
-    company_credit_code: str | None = Field(default=None, description="统一信用代码（精准搜索）")
-    search_time_start: date | None = Field(default=None, description="搜索时间开始")
-    search_time_end: date | None = Field(default=None, description="搜索时间结束")
     process_status: list[int] | None = Field(
         default=None, description="处理状态筛选，可传多个：0未处理、1AI处理、2人员处理"
     )

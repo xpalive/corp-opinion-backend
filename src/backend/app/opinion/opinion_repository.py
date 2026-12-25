@@ -6,7 +6,10 @@ from backend.app.opinion.opinion_model import (
     OpinionResultDB,
     OpinionResultDetailDB,
 )
-from backend.app.opinion.opinion_schema import OpinionDetailQueryParam
+from backend.app.opinion.opinion_schema import (
+    OpinionDetailQueryParam,
+    OpinionQueryParam,
+)
 from backend.common.pagination import PaginationParam
 
 
@@ -16,44 +19,54 @@ class CompanyOpinionRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
+    @staticmethod
+    def _result_filter(query: OpinionQueryParam) -> tuple[str, dict]:
+        conditions = ["data_owner = :data_owner", "ai_provider = :ai_provider"]
+        params: dict = {
+            "data_owner": query.data_owner,
+            "ai_provider": query.ai_provider,
+        }
+        if query.company_name:
+            conditions.append("company_name LIKE :company_name")
+            params["company_name"] = f"%{query.company_name}%"
+        if query.company_credit_code:
+            conditions.append("company_credit_code = :company_credit_code")
+            params["company_credit_code"] = query.company_credit_code
+        if query.search_time_start:
+            conditions.append("search_time >= :search_time_start")
+            params["search_time_start"] = query.search_time_start
+        if query.search_time_end:
+            conditions.append("search_time <= :search_time_end")
+            params["search_time_end"] = query.search_time_end
+        return " AND ".join(conditions), params
+
     async def paginated(
         self,
-        data_owner: str,
-        ai_provider: str,
+        query: OpinionQueryParam,
         page_info: PaginationParam,
     ) -> list[dict]:
-        stmt = text("""
+        where, params = self._result_filter(query)
+        stmt = text(f"""
             SELECT id, company_id, company_name, company_credit_code,
                    data_owner, ai_provider, search_time, next_update_time
             FROM opinion_result
-            WHERE data_owner = :data_owner AND ai_provider = :ai_provider
+            WHERE {where}
             ORDER BY search_time DESC, id DESC
             LIMIT :limit OFFSET :offset
         """)
-        rows = (
-            await self.session.execute(
-                stmt,
-                {
-                    "data_owner": data_owner,
-                    "ai_provider": ai_provider,
-                    "limit": page_info.limit,
-                    "offset": page_info.offset,
-                },
-            )
-        ).mappings().all()
+        params["limit"] = page_info.limit
+        params["offset"] = page_info.offset
+        rows = (await self.session.execute(stmt, params)).mappings().all()
         return [dict(row) for row in rows]
 
-    async def count(self, data_owner: str, ai_provider: str) -> int:
-        stmt = text("""
+    async def count(self, query: OpinionQueryParam) -> int:
+        where, params = self._result_filter(query)
+        stmt = text(f"""
             SELECT COUNT(*)
             FROM opinion_result
-            WHERE data_owner = :data_owner AND ai_provider = :ai_provider
+            WHERE {where}
         """)
-        return (
-            await self.session.execute(
-                stmt, {"data_owner": data_owner, "ai_provider": ai_provider}
-            )
-        ).scalar_one()
+        return (await self.session.execute(stmt, params)).scalar_one()
 
     @staticmethod
     def _detail_filter(query: OpinionDetailQueryParam) -> tuple[str, dict]:
