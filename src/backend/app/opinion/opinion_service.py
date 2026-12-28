@@ -93,7 +93,12 @@ class CompanyOpinionService:
     async def export_details(
         self, db: AsyncSession, query: OpinionDetailQueryParam
     ) -> tuple[bytes, str]:
-        rows = await CompanyOpinionRepository(db).list_details_for_export(query)
+        rep = CompanyOpinionRepository(db)
+        rows = await rep.list_details_for_export(query)
+        # 导出成功后将本次导出的详情全部标记为已导出
+        await rep.update_detail_status([row["id"] for row in rows], 3)
+        for row in rows:
+            row["process_status"] = 3
         data_owner = await DataOwnerRepository(db).get_by_code(query.data_owner)
         data_owner_name = data_owner.name if data_owner else query.data_owner
 
@@ -105,6 +110,8 @@ class CompanyOpinionService:
             "企业名称",
             "统一信用代码",
             "搜索时间",
+            "发现时间",
+            "AI分析时间",
             "标题",
             "链接",
             "标签数",
@@ -112,8 +119,8 @@ class CompanyOpinionService:
             "处理状态",
             "标签",
         ]
-        column_widths = [28, 22, 14, 40, 40, 10, 50, 14, 40]
-        status_labels = {0: "未处理", 1: "AI处理", 2: "人员处理"}
+        column_widths = [28, 22, 14, 20, 20, 40, 40, 10, 50, 14, 40]
+        status_labels = {0: "未处理", 1: "AI处理", 2: "人员处理", 3: "已导出"}
 
         header_font = Font(name="微软雅黑", bold=True, color="FFFFFF", size=12)
         header_fill = PatternFill("solid", fgColor="409EFF")
@@ -138,16 +145,24 @@ class CompanyOpinionService:
             cell.alignment = header_alignment
             cell.border = thin_border
 
-        centered_columns = {3, 6, 8}
+        centered_columns = {3, 4, 5, 8, 10}
         stripe_fill = PatternFill("solid", fgColor="F5F7FA")
         for row_index, row in enumerate(rows, start=2):
             search_time = row["search_time"]
             if search_time is not None:
                 search_time = search_time.strftime("%Y-%m-%d")
+            create_time = row["create_time"]
+            if create_time is not None:
+                create_time = create_time.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+            analysis_time = row["analysis_time"]
+            if analysis_time is not None:
+                analysis_time = analysis_time.astimezone().strftime("%Y-%m-%d %H:%M:%S")
             values = [
                 row["company_name"],
                 row["company_credit_code"],
                 search_time,
+                create_time,
+                analysis_time,
                 row["title"] or "",
                 row["url"] or "",
                 row["tag_count"],

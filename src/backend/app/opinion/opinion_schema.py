@@ -18,7 +18,8 @@ class OpinionDetailQueryParam(OpinionQueryParam):
     """企业舆情详情分页查询参数"""
 
     process_status: list[int] | None = Field(
-        default=None, description="处理状态筛选，可传多个：0未处理、1AI处理、2人员处理"
+        default=None,
+        description="处理状态筛选，可传多个：0未处理、1AI处理、2人员处理、3已导出",
     )
 
 
@@ -41,7 +42,7 @@ class OpinionDetailStatusParam(BaseModel):
 
     ids: list[int] = Field(min_length=1, description="详情主键列表")
     process_status: int = Field(
-        ge=0, le=2, description="处理状态：0未处理、1AI处理、2人员处理"
+        ge=0, le=3, description="处理状态：0未处理、1AI处理、2人员处理、3已导出"
     )
 
 

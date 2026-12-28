@@ -1,11 +1,18 @@
-from datetime import date
+from datetime import date, datetime
 
-from pydantic import BaseModel, Field
-from sqlalchemy import ForeignKey, Index, UniqueConstraint, text
+from pydantic import BaseModel, Field, field_serializer
+from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.common.base_model import BaseDB
+
+
+def _format_time(value: datetime | None) -> str | None:
+    """时间统一格式化为 年月日时分秒（本地时区）"""
+    if value is None:
+        return None
+    return value.astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
 
 class OpinionCard(BaseModel):
@@ -37,9 +44,15 @@ class OpinionReference(BaseModel):
     website: str | None = Field(default=None, description="网站")
     tag_count: int = Field(default=0, description="已打标签数量")
     analysis_result: str | None = Field(default=None, description="网页内容 AI 分析结果")
+    create_time: datetime | None = Field(default=None, description="发现时间")
+    analysis_time: datetime | None = Field(default=None, description="AI 分析时间")
     process_status: int = Field(
-        default=0, description="处理状态：0未处理、1AI处理、2人员处理"
+        default=0, description="处理状态：0未处理、1AI处理、2人员处理、3已导出"
     )
+
+    @field_serializer("create_time", "analysis_time")
+    def _serialize_time(self, value: datetime | None) -> str | None:
+        return _format_time(value)
 
 
 class OpinionResultDetail(OpinionCard):
@@ -86,9 +99,15 @@ class OpinionDetailItem(BaseModel):
     content: str | None = Field(default=None, description="网页内容整理总结")
     tag_count: int = Field(default=0, description="已打标签数量")
     analysis_result: str | None = Field(default=None, description="网页内容 AI 分析结果")
+    create_time: datetime | None = Field(default=None, description="发现时间")
+    analysis_time: datetime | None = Field(default=None, description="AI 分析时间")
     process_status: int = Field(
-        default=0, description="处理状态：0未处理、1AI处理过、2人员二次确认过"
+        default=0, description="处理状态：0未处理、1AI处理过、2人员二次确认过、3已导出"
     )
+
+    @field_serializer("create_time", "analysis_time")
+    def _serialize_time(self, value: datetime | None) -> str | None:
+        return _format_time(value)
 
 
 class OpinionDetailStats(BaseModel):
@@ -154,6 +173,12 @@ class OpinionResultDetailDB(BaseDB):
         JSONB, default=dict, server_default=text("'{}'::jsonb")
     )
     analysis_result: Mapped[str | None] = mapped_column(nullable=True)
+    create_time: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("NOW()")
+    )
+    analysis_time: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     process_status: Mapped[int] = mapped_column(
         default=0, server_default=text("0")
     )

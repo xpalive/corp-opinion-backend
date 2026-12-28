@@ -72,7 +72,7 @@ async def detail_stats(
 
 @router.post("/detail/export", summary="导出企业舆情详情")
 async def export_detail(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
     query: Annotated[OpinionDetailQueryParam, Body()],
     serv: DependsCompanyOpinionService,
 ) -> Response:

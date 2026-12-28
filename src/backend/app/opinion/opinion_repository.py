@@ -106,7 +106,8 @@ class CompanyOpinionRepository:
             SELECT d.id, d.result_id,
                    r.company_name, r.company_credit_code, r.data_owner, r.ai_provider,
                    r.search_time, r.next_update_time, r.data_category, r.prompt_id,
-                   d.url, d.title, d.content, d.tag_count, d.analysis_result, d.process_status
+                   d.url, d.title, d.content, d.tag_count, d.analysis_result,
+                   d.create_time, d.analysis_time, d.process_status
             FROM opinion_result r
             INNER JOIN opinion_result_detail d ON d.result_id = r.id
             WHERE {where}
@@ -148,9 +149,12 @@ class CompanyOpinionRepository:
         where, params = self._detail_filter(query)
         stmt = text(f"""
             SELECT
+              d.id,
               r.company_name,
               r.company_credit_code,
               r.search_time,
+              d.create_time,
+              d.analysis_time,
               d.title,
               d.url,
               d.tag_count,
@@ -235,6 +239,7 @@ class CompanyOpinionRepository:
             UPDATE opinion_result_detail
             SET analysis_result = :analysis_result,
                 content = COALESCE(:content, content),
+                analysis_time = NOW(),
                 process_status = 1,
                 version = version + 1
             WHERE id = :detail_id AND version = :version
@@ -284,6 +289,8 @@ class CompanyOpinionRepository:
         return row is not None
 
     async def update_detail_status(self, ids: list[int], process_status: int) -> None:
+        if not ids:
+            return
         stmt = text("""
             UPDATE opinion_result_detail
             SET process_status = :process_status, version = version + 1
