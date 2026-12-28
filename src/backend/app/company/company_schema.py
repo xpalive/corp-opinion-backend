@@ -21,3 +21,10 @@ class CompanyBatchDeleteParam(BaseModel):
     """批量删除企业参数"""
 
     ids: list[int] = Field(description="企业主键列表")
+
+
+class CompanyNameUpdateParam(BaseModel):
+    """根据统一社会信用代码更新企业名称参数"""
+
+    company_credit_code: str = Field(description="企业统一社会信用代码")
+    company_name: str = Field(description="企业名称")

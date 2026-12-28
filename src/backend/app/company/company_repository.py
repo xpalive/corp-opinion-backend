@@ -1,6 +1,6 @@
 # company_repository.py
 
-from sqlalchemy import CursorResult, bindparam, delete, func, select, update
+from sqlalchemy import CursorResult, bindparam, delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,8 +25,23 @@ class CompanyRepository:
 
     async def update(self, id: int, **values) -> None:
         await self.session.execute(
-            update(CompanyDB).where(CompanyDB.id == id).values(**values)
+            update(CompanyDB)
+            .where(CompanyDB.id == id)
+            .values(**values, update_time=func.now())
         )
+
+    async def update_name_by_credit_code(
+        self, company_credit_code: str, company_name: str
+    ) -> int:
+        stmt = (
+            update(CompanyDB)
+            .where(CompanyDB.company_credit_code == company_credit_code)
+            .values(company_name=company_name, update_time=func.now())
+        )
+        res = await self.session.execute(stmt)
+        if isinstance(res, CursorResult):
+            return res.rowcount
+        return 0
 
     async def del_company(self, id: int) -> int:
         stmt = delete(CompanyDB).where(CompanyDB.id == id)
@@ -46,9 +61,14 @@ class CompanyRepository:
     async def paginated(
         self, query: CompanyQueryParam, page_info: PaginationParam
     ) -> list[CompanyDB]:
-        stmt = select(CompanyDB).offset(page_info.offset).limit(page_info.limit)
+        stmt = select(CompanyDB)
         params = {}
         stmt = self.build_filter(query, stmt, params)
+        stmt = (
+            stmt.order_by(CompanyDB.priority.asc(), CompanyDB.id.asc())
+            .offset(page_info.offset)
+            .limit(page_info.limit)
+        )
 
         res = await self.session.execute(stmt, params)
         return res.scalars().all()
@@ -76,6 +96,7 @@ class CompanyRepository:
         stmt = select(CompanyDB)
         params = {}
         stmt = self.build_filter(query, stmt, params)
+        stmt = stmt.order_by(CompanyDB.priority.asc(), CompanyDB.id.asc())
 
         res = await self.session.execute(stmt, params)
         return res.scalars().all()
@@ -92,6 +113,7 @@ class CompanyRepository:
             set_={
                 "company_name": stmt.excluded.company_name,
                 "priority": stmt.excluded.priority,
+                "update_time": func.now(),
             },
         )
 

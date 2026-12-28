@@ -45,7 +45,16 @@ class Settings(BaseSettings):
     DS_AGENT_API_KEY: str = ""
     DS_AGENT_BASE_URL: str = "https://api.deepseek.com"
     DS_AGENT_MODEL: str = "deepseek-flash"
-    
+
+    # 平安征信
+    PAZX_API_ENABLED: bool = False
+    PAZX_API_AUTHORIZATION: str = ""
+    PAZX_API_APPID: str = ""
+    PAZX_API_ADDRESS: str = ""
+    PAZX_API_IC_BASE_URL: str = "/pazx/core/ic/icBase"
+    PAZX_API_PUBLIC_KEY: str = ""
+    PAZX_API_PRIVATE_KEY: str = ""
+
     DATABASE_ECHO: bool = True
     DATABASE_POOL_ECHO: bool = True
 

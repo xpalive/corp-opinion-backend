@@ -7,9 +7,10 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.company import DependsCompanyService
-from backend.app.company.company_model import Company
+from backend.app.company.company_model import Company, CompanyNameUpdateResult
 from backend.app.company.company_schema import (
     CompanyBatchDeleteParam,
+    CompanyNameUpdateParam,
     CompanyParam,
     CompanyQueryParam,
 )
@@ -60,6 +61,32 @@ async def update(
         return response_base.fail(
             res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e))
         )
+
+
+@router.post("/{id}/update_name", summary="远程更新企业名称")
+async def remote_update_name(
+    serv: DependsCompanyService,
+    id: int = Path(..., description="企业主键ID"),
+) -> ResponseModel:
+    try:
+        return response_base.success(data=await serv.remote_update_name(id))
+    except ValueError as e:
+        return response_base.fail(
+            res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e))
+        )
+
+
+@router.post("/update_name_by_credit_code", summary="根据统一社会信用代码更新企业名称")
+async def update_name_by_credit_code(
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
+    serv: DependsCompanyService,
+    param: Annotated[CompanyNameUpdateParam, Body()],
+) -> ResponseSchemaModel[int]:
+    return response_base.success(
+        data=await serv.update_name_by_credit_code(
+            db, param.company_credit_code, param.company_name
+        )
+    )
 
 
 @router.post("/batch_delete", summary="批量删除企业")

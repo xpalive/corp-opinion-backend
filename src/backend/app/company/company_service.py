@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 
 import pandas as pd
@@ -5,11 +6,17 @@ from fastapi import UploadFile
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.company.company_model import Company
+from backend.app.company.company_model import Company, CompanyNameUpdateResult
 from backend.app.company.company_repository import CompanyRepository
 from backend.app.company.company_schema import CompanyParam, CompanyQueryParam
+from backend.app.remote.pazx.pazx_client import PazxClient
 from backend.common.pagination import PageData, PaginationParam
+from backend.core.conf import settings
+from backend.database.db import open_db_session, open_db_transaction
 from backend.utils.utils import orm_mapper, page_mapper
+
+# 企业名称远程更新的最小间隔
+REMOTE_UPDATE_INTERVAL = timedelta(hours=8)
 
 
 class CompanyService:
@@ -47,14 +54,24 @@ class CompanyService:
         df = df[df["company_name"] != ""]
         df = df[df["company_credit_code"] != ""]
 
+        # 过滤统一社会信用代码重复的数据，保留第一条
+        df = df.drop_duplicates(subset=["company_credit_code"], keep="first")
+
         return df.to_dict("records")
 
     async def batch_insert_company(
-        self, db: AsyncSession, data_list: list[dict], data_owner: str
+        self,
+        db: AsyncSession,
+        data_list: list[dict],
+        data_owner: str,
+        chunk_size: int = 500,
     ):
-        await CompanyRepository(db).onConflictDoUpdateValues(
-            data_list, data_owner
-        )
+        rep = CompanyRepository(db)
+        # 分批插入，避免单条 SQL 参数过多/语句过大
+        for start in range(0, len(data_list), chunk_size):
+            await rep.onConflictDoUpdateValues(
+                data_list[start : start + chunk_size], data_owner
+            )
 
     async def del_company(self, db: AsyncSession, id: int) -> int:
         return await CompanyRepository(db).del_company(id)
@@ -79,6 +96,44 @@ class CompanyService:
             raise ValueError(
                 "数据重复：目标数据归属下已存在相同统一社会信用代码的企业"
             ) from e
+
+    async def update_name_by_credit_code(
+        self, db: AsyncSession, company_credit_code: str, company_name: str
+    ) -> int:
+        return await CompanyRepository(db).update_name_by_credit_code(
+            company_credit_code.strip(), company_name.strip()
+        )
+
+    async def remote_update_name(self, company_id: int) -> CompanyNameUpdateResult:
+        """调用平安征信远程更新企业名称：只按统一社会信用代码更新，8 小时内跳过"""
+        if not settings.PAZX_API_ENABLED:
+            raise ValueError("远程更新未开启，请检查平安征信配置")
+        # 读事务用完即释放，远程调用不占用数据库连接
+        async with open_db_session() as db:
+            company = await CompanyRepository(db).get_by_id(company_id)
+            if not company:
+                raise ValueError("企业不存在")
+            credit_code = company.company_credit_code
+            company_name = company.company_name
+            update_time = company.update_time
+        if datetime.now(timezone.utc) - update_time < REMOTE_UPDATE_INTERVAL:
+            return CompanyNameUpdateResult(
+                updated=False,
+                company_name=company_name,
+                message="距上次更新时间不超过8小时，已跳过远程更新",
+            )
+        remote = await PazxClient().ic_base_by_corp_key(credit_code)
+        if not remote or not remote.company_name:
+            raise ValueError("未查询到远程企业信息")
+        async with open_db_transaction() as db:
+            await CompanyRepository(db).update_name_by_credit_code(
+                credit_code, remote.company_name
+            )
+        return CompanyNameUpdateResult(
+            updated=True,
+            company_name=remote.company_name,
+            message="企业名称更新成功",
+        )
 
     async def paginated(
         self,
