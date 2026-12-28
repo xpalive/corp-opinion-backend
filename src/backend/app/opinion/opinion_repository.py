@@ -51,7 +51,7 @@ class CompanyOpinionRepository:
                    data_owner, ai_provider, search_time, next_update_time
             FROM opinion_result
             WHERE {where}
-            ORDER BY search_time DESC, id DESC
+            ORDER BY id ASC
             LIMIT :limit OFFSET :offset
         """)
         params["limit"] = page_info.limit

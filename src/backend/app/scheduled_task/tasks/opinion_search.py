@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field
 
 from backend.app.ai_provider.ai_provider_service import AiProviderService
+from backend.app.company.company_model import Company
 from backend.app.company.company_schema import CompanyQueryParam
 from backend.app.company.company_service import CompanyService
 from backend.app.opinion.opinion_schema import OpinionSearchParam
@@ -9,6 +10,7 @@ from backend.app.prompt.prompt_service import PromptService
 from backend.app.scheduled_task.scheduled_task_runtime import TaskRunContext
 from backend.app.scheduled_task.tasks.registry import TaskDefinition, register_task
 from backend.app.tag.tag_service import TagService
+from backend.common.pagination import PageData, PaginationParam
 from backend.database.db import open_db_session
 
 
@@ -25,6 +27,9 @@ async def run_opinion_search(
     config: OpinionSearchTaskConfig, ctx: TaskRunContext
 ) -> None:
     serv = CompanyOpinionService()
+    query = CompanyQueryParam(data_owner=config.data_owner)
+    page_indx: int = 1
+    page_size: int = 100
 
     async with open_db_session() as db:
         provider = await AiProviderService().get_by_id(db, config.provider_id)
@@ -34,34 +39,43 @@ async def run_opinion_search(
         if not prompt:
             raise ValueError("提示词不存在")
 
-        companies = await CompanyService().list_all(
-            db, CompanyQueryParam(data_owner=config.data_owner)
-        )
         subs = await TagService().list_sub_tags_by_category(
             db, config.data_category
         )
     keyword = ",".join(sub.name for sub in subs)
-    total = len(companies)
-    for index, company in enumerate(companies, start=1):
-        if ctx.stop_requested():
-            break
-        placeholders = [company.company_name]
-        if keyword:
-            placeholders.append(keyword)
-        content = PromptService.replace_placeholders(prompt.content, placeholders)
-        ctx.set_current(index, total, company.company_name, provider.ai_name, content)
-        try:
-            await serv.search(
-                OpinionSearchParam(
-                    company_id=company.id,
-                    provider_id=config.provider_id,
-                    prompt_id=config.prompt_id,
-                    data_category=config.data_category or None,
-                ),
+    count: int = 0
+    while not ctx.stop_requested():
+        async with open_db_session() as db:
+            page_data: PageData[Company] = await CompanyService().paginated(
+                db, query, PaginationParam(page=page_indx, size=page_size)
             )
-            ctx.mark_success()
-        except Exception as e:  # noqa: BLE001
-            ctx.mark_failed(company.company_name, str(e))
+        if page_data.total <= 0 or page_indx > page_data.total_pages:
+            break
+        for company in page_data.items:
+            if ctx.stop_requested():
+                break
+            count += 1
+            placeholders = [company.company_name]
+            if keyword:
+                placeholders.append(keyword)
+            content = PromptService.replace_placeholders(prompt.content, placeholders)
+            ctx.set_current(
+                count, page_data.total, company.company_name, provider.ai_name, content
+            )
+            try:
+                await serv.search(
+                    OpinionSearchParam(
+                        company_id=company.id,
+                        provider_id=config.provider_id,
+                        prompt_id=config.prompt_id,
+                        data_category=config.data_category or None,
+                    ),
+                )
+                ctx.mark_success()
+            except Exception as e:  # noqa: BLE001
+                ctx.mark_failed(company.company_name, str(e))
+
+        page_indx += 1
 
 
 register_task(

@@ -2,9 +2,9 @@ from pydantic import BaseModel, Field
 
 from backend.app.agent.ds_agent.opinion_analyzer import analyze_opinion_detail
 from backend.app.ai_provider.ai_provider_service import AiProviderService
-from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.app.opinion.opinion_model import OpinionDetailItem
 from backend.app.opinion.opinion_schema import OpinionDetailQueryParam
+from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.app.scheduled_task.scheduled_task_runtime import TaskRunContext
 from backend.app.scheduled_task.tasks.registry import TaskDefinition, register_task
 from backend.common.pagination import PageData, PaginationParam
@@ -34,19 +34,18 @@ async def run_opinion_ai_analysis(
     )
 
     page_indx: int = 1
-    page_size: int = 10
+    page_size: int = 100
     attempted_ids: set[int] = set()
-    async with open_db_session() as db:
-        pageData: PageData[OpinionDetailItem] = await serv.detail_paginated(
-            db, query=param, page_info=PaginationParam(page=page_indx, size=page_size)
-        )
     count: int = 0
-    while (
-        not ctx.stop_requested()
-        and pageData
-        and pageData.total > 0
-        and page_indx <= pageData.total_pages
-    ):
+    while not ctx.stop_requested():
+        async with open_db_session() as db:
+            pageData: PageData[OpinionDetailItem] = await serv.detail_paginated(
+                db,
+                query=param,
+                page_info=PaginationParam(page=page_indx, size=page_size),
+            )
+        if pageData.total <= 0 or page_indx > pageData.total_pages:
+            break
         records = pageData.items
         pending = [item for item in records if item.id not in attempted_ids]
         if not pending:
@@ -64,12 +63,6 @@ async def run_opinion_ai_analysis(
                 ctx.mark_failed(item.company_name, str(e))
 
         page_indx += 1
-        async with open_db_session() as db:
-            pageData = await serv.detail_paginated(
-                db,
-                query=param,
-                page_info=PaginationParam(page=page_indx, size=page_size),
-            )
 
     attempted_ids.clear()
 

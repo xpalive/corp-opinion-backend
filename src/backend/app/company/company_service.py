@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from io import BytesIO
 
 import pandas as pd
@@ -116,7 +116,7 @@ class CompanyService:
             credit_code = company.company_credit_code
             company_name = company.company_name
             update_time = company.update_time
-        if datetime.now(timezone.utc) - update_time < REMOTE_UPDATE_INTERVAL:
+        if datetime.now(UTC) - update_time < REMOTE_UPDATE_INTERVAL:
             return CompanyNameUpdateResult(
                 updated=False,
                 company_name=company_name,
