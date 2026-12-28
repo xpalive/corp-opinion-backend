@@ -17,6 +17,7 @@ from backend.app.data_owner.data_owner_repository import DataOwnerRepository
 from backend.app.opinion.opinion_model import (
     OpinionCard,
     OpinionDetailItem,
+    OpinionDetailStats,
     OpinionReference,
     OpinionResultDetail,
 )
@@ -79,6 +80,15 @@ class CompanyOpinionService:
             pagination_param=page_info,
             total=total,
         )
+
+    async def detail_stats(
+        self, db: AsyncSession, query: OpinionDetailQueryParam
+    ) -> OpinionDetailStats:
+        definition = get_provider_definition_by_name(query.ai_provider)
+        if not definition:
+            return OpinionDetailStats(tagged_company_count=0, tag_count=0)
+        stats = await CompanyOpinionRepository(db).detail_stats(query)
+        return OpinionDetailStats(**stats)
 
     async def export_details(
         self, db: AsyncSession, query: OpinionDetailQueryParam

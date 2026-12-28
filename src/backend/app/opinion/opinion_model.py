@@ -91,6 +91,13 @@ class OpinionDetailItem(BaseModel):
     )
 
 
+class OpinionDetailStats(BaseModel):
+    """企业舆情详情统计信息"""
+
+    tagged_company_count: int = Field(description="标签数量不为0的企业数")
+    tag_count: int = Field(description="共打标签的数量")
+
+
 class OpinionResultDB(BaseDB):
     """企业舆情结果表（所有供应商共用）"""
 

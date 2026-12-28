@@ -128,6 +128,20 @@ class CompanyOpinionRepository:
         """)
         return (await self.session.execute(stmt, params)).scalar_one()
 
+    async def detail_stats(self, query: OpinionDetailQueryParam) -> dict:
+        where, params = self._detail_filter(query)
+        stmt = text(f"""
+            SELECT
+              COUNT(DISTINCT CASE WHEN d.tag_count > 0 THEN r.company_credit_code END)
+                AS tagged_company_count,
+              COALESCE(SUM(d.tag_count), 0) AS tag_count
+            FROM opinion_result r
+            INNER JOIN opinion_result_detail d ON d.result_id = r.id
+            WHERE {where}
+        """)
+        row = (await self.session.execute(stmt, params)).mappings().one()
+        return dict(row)
+
     async def list_details_for_export(
         self, query: OpinionDetailQueryParam
     ) -> list[dict]:

@@ -12,6 +12,7 @@ from backend.app.opinion import (
 from backend.app.opinion.opinion_model import (
     OpinionCard,
     OpinionDetailItem,
+    OpinionDetailStats,
     OpinionDetailTag,
 )
 from backend.app.opinion.opinion_schema import (
@@ -57,6 +58,16 @@ async def detail_paginated(
         db, query, page_info
     )
     return response_base.success(data=page)
+
+
+@router.post("/detail/stats", summary="获取企业舆情详情统计信息")
+async def detail_stats(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    query: Annotated[OpinionDetailQueryParam, Body()],
+    serv: DependsCompanyOpinionService,
+) -> ResponseSchemaModel[OpinionDetailStats]:
+    stats: OpinionDetailStats = await serv.detail_stats(db, query)
+    return response_base.success(data=stats)
 
 
 @router.post("/detail/export", summary="导出企业舆情详情")
