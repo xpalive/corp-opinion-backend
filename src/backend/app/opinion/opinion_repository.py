@@ -110,7 +110,7 @@ class CompanyOpinionRepository:
             FROM opinion_result r
             INNER JOIN opinion_result_detail d ON d.result_id = r.id
             WHERE {where}
-            ORDER BY r.search_time DESC, r.id DESC, d.id ASC
+            ORDER BY r.id ASC, d.id ASC
             LIMIT :limit OFFSET :offset
         """)
         params["limit"] = page_info.limit
