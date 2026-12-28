@@ -11,3 +11,5 @@ logs
 # Virtual environments
 .venv
 *.db
+
+src/script
