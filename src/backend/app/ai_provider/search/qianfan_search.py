@@ -2,10 +2,11 @@ import json
 
 import httpx
 
-from backend.app.ai_provider.search.search_types import SearchResult
+from backend.app.ai_provider.search.base_search import Searcher
+from backend.app.ai_provider.search.search_model import SearchResult
 
 
-class QianfanSearcher:
+class QianfanSearcher(Searcher):
     """百度千帆 AI 搜索远程接口调用"""
 
     def __init__(self, config: dict):

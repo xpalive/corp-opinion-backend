@@ -4,13 +4,14 @@ from datetime import date
 import httpx
 
 from backend.app.agent.ds_agent.tools import FunctionToolRegistry
-from backend.app.ai_provider.search.search_types import SearchResult
+from backend.app.ai_provider.search.base_search import Searcher
+from backend.app.ai_provider.search.search_model import SearchResult
 
 # 本地工具调用最大轮次
 MAX_TOOL_ROUNDS = 5
 
 
-class DeepSeekSearcher:
+class DeepSeekSearcher(Searcher):
     """深度求索 AI 搜索远程接口调用"""
 
     def __init__(self, config: dict):
@@ -94,6 +95,14 @@ class DeepSeekSearcher:
                 resp = await client.post(self._url, json=body, headers=headers)
                 resp.raise_for_status()
                 data = resp.json()
+                if "choices" not in data:
+                    error = data.get("error")
+                    message = (
+                        error.get("message")
+                        if isinstance(error, dict) and error.get("message")
+                        else data
+                    )
+                    raise ValueError(f"DeepSeek 搜索接口返回异常：{message}")
 
                 choice = data["choices"][0]
                 message = choice["message"]
