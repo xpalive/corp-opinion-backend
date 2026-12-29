@@ -1,6 +1,5 @@
 from pydantic import BaseModel, Field
 
-from backend.app.agent.ds_agent.opinion_analyzer import analyze_opinion_detail
 from backend.app.ai_provider.ai_provider_service import AiProviderService
 from backend.app.opinion.opinion_model import OpinionDetailItem, ProcessStatus
 from backend.app.opinion.opinion_schema import OpinionDetailQueryParam
@@ -57,7 +56,7 @@ async def run_opinion_ai_analysis(
             count += 1
             ctx.set_current(count, pageData.total, item.company_name, "", "")
             try:
-                await analyze_opinion_detail(detail_id=item.id)
+                await serv.analyze_opinion_detail(item.id)
                 ctx.mark_success()
             except Exception as e:  # noqa: BLE001
                 ctx.mark_failed(item.company_name, str(e))

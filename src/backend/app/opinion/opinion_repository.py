@@ -184,41 +184,26 @@ class CompanyOpinionRepository:
         rows = (await self.session.execute(stmt, params)).mappings().all()
         return [dict(row) for row in rows]
 
-    async def get_result(self, id: int) -> dict | None:
-        stmt = text("SELECT * FROM opinion_result WHERE id = :id")
-        row = (await self.session.execute(stmt, {"id": id})).mappings().first()
-        return dict(row) if row else None
+    async def get_result(self, id: int) -> OpinionResultDB | None:
+        stmt = select(OpinionResultDB).where(OpinionResultDB.id == id)
+        return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def get_result_by_company(
         self,
         company_credit_code: str,
         data_owner: str,
         ai_provider: str,
-    ) -> dict | None:
-        stmt = text("""
-            SELECT * FROM opinion_result
-            WHERE company_credit_code = :company_credit_code
-              AND data_owner = :data_owner
-              AND ai_provider = :ai_provider
-        """)
-        row = (
-            await self.session.execute(
-                stmt,
-                {
-                    "company_credit_code": company_credit_code,
-                    "data_owner": data_owner,
-                    "ai_provider": ai_provider,
-                },
-            )
-        ).mappings().first()
-        return dict(row) if row else None
-
-    async def get_detail(self, id: int) -> dict | None:
-        stmt = text(
-            "SELECT id, tag_count, version FROM opinion_result_detail WHERE id = :id"
+    ) -> OpinionResultDB | None:
+        stmt = select(OpinionResultDB).where(
+            OpinionResultDB.company_credit_code == company_credit_code,
+            OpinionResultDB.data_owner == data_owner,
+            OpinionResultDB.ai_provider == ai_provider,
         )
-        row = (await self.session.execute(stmt, {"id": id})).mappings().first()
-        return dict(row) if row else None
+        return (await self.session.execute(stmt)).scalar_one_or_none()
+
+    async def get_detail(self, id: int) -> OpinionResultDetailDB | None:
+        stmt = select(OpinionResultDetailDB).where(OpinionResultDetailDB.id == id)
+        return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def get_detail_analysis_info(self, detail_id: int) -> dict | None:
         stmt = text("""
@@ -311,16 +296,13 @@ class CompanyOpinionRepository:
             stmt, {"ids": ids, "process_status": process_status}
         )
 
-    async def list_details(self, result_id: int) -> list[dict]:
-        stmt = text("""
-            SELECT * FROM opinion_result_detail
-            WHERE result_id = :result_id
-            ORDER BY id
-        """)
-        rows = (
-            await self.session.execute(stmt, {"result_id": result_id})
-        ).mappings().all()
-        return [dict(row) for row in rows]
+    async def list_details(self, result_id: int) -> list[OpinionResultDetailDB]:
+        stmt = (
+            select(OpinionResultDetailDB)
+            .where(OpinionResultDetailDB.result_id == result_id)
+            .order_by(OpinionResultDetailDB.id)
+        )
+        return list((await self.session.execute(stmt)).scalars().all())
 
     async def delete_result(self, id: int) -> None:
         await self.session.execute(

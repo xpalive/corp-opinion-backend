@@ -51,7 +51,7 @@ class OpinionDetailTagService:
             raise ValueError("该标签已打，请勿重复打标签")
         updated = await detail_rep.update_detail_tag_count(
             detail_id,
-            detail["version"],
+            detail.version,
             1,
             process_status=process_status,
         )
@@ -70,8 +70,8 @@ class OpinionDetailTagService:
             raise ValueError("详情不存在")
         await tag_rep.delete(id)
         updated = await detail_rep.update_detail_tag_count(
-            detail["id"],
-            detail["version"],
+            detail.id,
+            detail.version,
             -1,
             process_status=ProcessStatus.MANUAL_CONFIRMED,
         )

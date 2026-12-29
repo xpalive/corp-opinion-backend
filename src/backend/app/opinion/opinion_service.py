@@ -7,14 +7,17 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.agent.ds_agent.analyzers.registry import get_analyzer_registry
 from backend.app.ai_provider.ai_provider_repository import AiProviderRepository
 from backend.app.ai_provider.provider_registry import (
     get_provider_definition_by_name,
     get_provider_registry,
 )
+from backend.app.analyzer.analyzer_repository import DataOwnerAnalyzerRepository
 from backend.app.company.company_repository import CompanyRepository
 from backend.app.data_owner.data_owner_repository import DataOwnerRepository
 from backend.app.opinion.opinion_model import (
+    OpinionAnalyzeResult,
     OpinionCard,
     OpinionDetailItem,
     OpinionDetailStats,
@@ -34,7 +37,7 @@ from backend.app.prompt.prompt_service import PromptService
 from backend.app.tag.tag_repository import TagRepository
 from backend.common.pagination import PageData, PaginationParam
 from backend.database.db import open_db_session, open_db_transaction
-from backend.utils.utils import page_mapper
+from backend.utils.utils import orm_mapper, page_mapper
 
 
 class CompanyOpinionService:
@@ -210,14 +213,16 @@ class CompanyOpinionService:
         details = await rep.list_details(param.result_id)
         prompt = await self._render_prompt(
             db,
-            result["company_name"],
-            result.get("data_category"),
-            result.get("prompt_id"),
+            result.company_name,
+            result.data_category,
+            result.prompt_id,
         )
         return OpinionResultDetail(
-            **result,
+            **orm_mapper.to_dict(result),
             prompt=prompt,
-            references=[OpinionReference(**row) for row in details],
+            references=orm_mapper.list_to_dto(
+                objs=details, dto_cls=OpinionReference
+            ),
         )
 
     async def delete_result(self, db: AsyncSession, result_id: int) -> None:
@@ -264,6 +269,40 @@ class CompanyOpinionService:
         return await CompanyOpinionRepository(db).get_detail_analysis_info(
             detail_id
         )
+
+    async def analyze_opinion_detail(self, detail_id: int) -> OpinionAnalyzeResult:
+        """根据详情所属数据归属选择对应的 AI 分析器执行分析"""
+        async with open_db_session() as db:
+            detail = await self.get_detail_analysis_info(db, detail_id)
+            if not detail:
+                raise ValueError("详情不存在")
+            # 仅未处理（状态 0）的详情才执行 AI 分析
+            if detail["process_status"] != ProcessStatus.UNPROCESSED:
+                return OpinionAnalyzeResult(
+                    detail_id=detail_id,
+                    processed=False,
+                    process_status=detail["process_status"],
+                    analysis_result=detail["analysis_result"],
+                )
+            analyzer_key = await DataOwnerAnalyzerRepository(db).get_analyzer_key(
+                detail["data_owner"]
+            )
+        # 数据归属未关联分析器时直接跳过，返回空结果
+        if not analyzer_key:
+            return OpinionAnalyzeResult(
+                detail_id=detail_id,
+                processed=False,
+                process_status=detail["process_status"],
+                analysis_result=detail["analysis_result"],
+            )
+        definition = get_analyzer_registry().get(analyzer_key)
+        if not definition:
+            raise ValueError("分析器不存在")
+
+        
+
+        analyzer = definition.analyzer_cls()
+        return await analyzer.analyze(detail_id)
 
     async def _resolve_keyword_names(
         self, session: AsyncSession, data_category: str | None
@@ -313,13 +352,13 @@ class CompanyOpinionService:
                 definition.name,
             )
             if existing and not param.force:
-                next_update_time = existing["next_update_time"]
+                next_update_time = existing.next_update_time
                 if isinstance(next_update_time, str):
                     next_update_time = date.fromisoformat(
                         str(next_update_time)[:10]
                     )
                 if date.today() < next_update_time:
-                    return existing["id"]
+                    return existing.id
 
             keyword_names = await self._resolve_keyword_names(session, param.data_category)
 

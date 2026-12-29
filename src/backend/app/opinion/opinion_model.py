@@ -126,6 +126,15 @@ class OpinionDetailStats(BaseModel):
     tag_count: int = Field(description="共打标签的数量")
 
 
+class OpinionAnalyzeResult(BaseModel):
+    """企业舆情详情 AI 分析结果"""
+
+    detail_id: int = Field(description="详情主键")
+    processed: bool = Field(description="是否完成 AI 分析")
+    process_status: int | None = Field(default=None, description="处理状态")
+    analysis_result: str | None = Field(default=None, description="AI 分析结果")
+
+
 class OpinionResultDB(BaseDB):
     """企业舆情结果表（所有供应商共用）"""
 

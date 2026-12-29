@@ -4,7 +4,6 @@ from urllib.parse import quote
 from fastapi import APIRouter, Body, Depends, Path, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.agent.ds_agent.opinion_analyzer import analyze_opinion_detail
 from backend.app.opinion import (
     DependsCompanyOpinionService,
     DependsOpinionDetailTagService,
@@ -16,7 +15,6 @@ from backend.app.opinion.opinion_model import (
     OpinionDetailTag,
 )
 from backend.app.opinion.opinion_schema import (
-    OpinionAnalyzeParam,
     OpinionDetailParam,
     OpinionDetailQueryParam,
     OpinionDetailStatusParam,
@@ -98,13 +96,11 @@ async def update_detail_status(
 
 @router.post("/detail/{detail_id}/ai_analyze", summary="AI分析企业舆情详情并自动打标签")
 async def ai_analyze_detail(
+    serv: DependsCompanyOpinionService,
     detail_id: int = Path(..., description="详情主键ID"),
-    param: OpinionAnalyzeParam | None = Body(default=None),
 ) -> ResponseModel:
     try:
-        result = await analyze_opinion_detail(
-            detail_id, model=param.model if param else None
-        )
+        result = await serv.analyze_opinion_detail(detail_id)
         return response_base.success(data=result)
     except ValueError as e:
         return response_base.fail(

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from backend.app.agent.ds_agent.opinion_analyzer import OpinionAnalyzer
+    from backend.app.agent.ds_agent.analyzers.base_analyzer import Analyzer
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,7 @@ class AnalyzerDefinition:
 
     key: str
     name: str
-    analyzer_cls: type[OpinionAnalyzer]
+    analyzer_cls: type[Analyzer]
 
 
 _ANALYZER_REGISTRY: dict[str, AnalyzerDefinition] = {}
