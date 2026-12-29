@@ -2,8 +2,8 @@ from backend.app.ai_provider.provider_registry import (
     ProviderDefinition,
     register_provider,
 )
-from backend.app.ai_provider.search.qianfan_mapper import QianfanDetailMapper
 from backend.app.ai_provider.search.qianfan_search import QianfanSearcher
+from backend.app.ai_provider.search.search_mapper import QianfanDetailMapper
 
 register_provider(
     ProviderDefinition(
