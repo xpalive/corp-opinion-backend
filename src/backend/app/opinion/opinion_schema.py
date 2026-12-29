@@ -2,6 +2,8 @@ from datetime import date
 
 from pydantic import BaseModel, Field
 
+from backend.app.opinion.opinion_model import ProcessStatus
+
 
 class OpinionQueryParam(BaseModel):
     """企业舆情分页查询参数"""
@@ -48,7 +50,9 @@ class OpinionDetailStatusParam(BaseModel):
 
     ids: list[int] = Field(min_length=1, description="详情主键列表")
     process_status: int = Field(
-        ge=0, le=3, description="处理状态：0未处理、1AI处理、2人员处理、3已导出"
+        ge=ProcessStatus.UNPROCESSED,
+        le=ProcessStatus.EXPORTED,
+        description="处理状态：0未处理、1AI处理、2人员处理、3已导出",
     )
 
 

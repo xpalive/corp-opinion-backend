@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 
 from backend.app.agent.ds_agent.opinion_analyzer import analyze_opinion_detail
 from backend.app.ai_provider.ai_provider_service import AiProviderService
-from backend.app.opinion.opinion_model import OpinionDetailItem
+from backend.app.opinion.opinion_model import OpinionDetailItem, ProcessStatus
 from backend.app.opinion.opinion_schema import OpinionDetailQueryParam
 from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.app.scheduled_task.scheduled_task_runtime import TaskRunContext
@@ -30,7 +30,7 @@ async def run_opinion_ai_analysis(
     param = OpinionDetailQueryParam(
         data_owner=config.data_owner,
         ai_provider=provider.ai_name,
-        process_status=[0],
+        process_status=[ProcessStatus.UNPROCESSED],
     )
 
     page_indx: int = 1

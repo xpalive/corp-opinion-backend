@@ -15,6 +15,15 @@ def _format_time(value: datetime | None) -> str | None:
     return value.astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
 
+class ProcessStatus:
+    """企业舆情详情处理状态常量（与数据库数值一致，直接使用数字对比）"""
+
+    UNPROCESSED = 0  # 未处理
+    AI_PROCESSED = 1  # AI处理
+    MANUAL_CONFIRMED = 2  # 人员处理
+    EXPORTED = 3  # 已导出
+
+
 class OpinionCard(BaseModel):
     """企业舆情分页卡片"""
 

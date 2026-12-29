@@ -5,6 +5,7 @@ import re
 from backend.app.agent.ds_agent.client import DeepSeekAgentClient
 from backend.app.agent.ds_agent.prompts import OPINION_ANALYZER_SYSTEM_PROMPT
 from backend.app.agent.tools import build_opinion_tools
+from backend.app.opinion.opinion_model import ProcessStatus
 from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.database.db import open_db_session, open_db_transaction
 
@@ -76,7 +77,7 @@ async def analyze_opinion_detail(
                 )
             if not detail:
                 raise ValueError("详情不存在")
-            if detail["process_status"] != 0:
+            if detail["process_status"] != ProcessStatus.UNPROCESSED:
                 return {
                     "detail_id": detail_id,
                     "processed": False,
@@ -119,7 +120,7 @@ async def analyze_opinion_detail(
             return {
                 "detail_id": detail_id,
                 "processed": True,
-                "process_status": 1,
+                "process_status": ProcessStatus.AI_PROCESSED,
                 "analysis_result": analysis_result,
             }
     finally:

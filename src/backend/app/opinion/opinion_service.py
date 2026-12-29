@@ -20,6 +20,7 @@ from backend.app.opinion.opinion_model import (
     OpinionDetailStats,
     OpinionReference,
     OpinionResultDetail,
+    ProcessStatus,
 )
 from backend.app.opinion.opinion_repository import CompanyOpinionRepository
 from backend.app.opinion.opinion_schema import (
@@ -96,9 +97,11 @@ class CompanyOpinionService:
         rep = CompanyOpinionRepository(db)
         rows = await rep.list_details_for_export(query)
         # 导出成功后将本次导出的详情全部标记为已导出
-        await rep.update_detail_status([row["id"] for row in rows], 3)
+        await rep.update_detail_status(
+            [row["id"] for row in rows], ProcessStatus.EXPORTED
+        )
         for row in rows:
-            row["process_status"] = 3
+            row["process_status"] = ProcessStatus.EXPORTED
         data_owner = await DataOwnerRepository(db).get_by_code(query.data_owner)
         data_owner_name = data_owner.name if data_owner else query.data_owner
 
@@ -120,7 +123,12 @@ class CompanyOpinionService:
             "标签",
         ]
         column_widths = [28, 22, 14, 20, 20, 40, 40, 10, 50, 14, 40]
-        status_labels = {0: "未处理", 1: "AI处理", 2: "人员处理", 3: "已导出"}
+        status_labels = {
+            ProcessStatus.UNPROCESSED: "未处理",
+            ProcessStatus.AI_PROCESSED: "AI处理",
+            ProcessStatus.MANUAL_CONFIRMED: "人员处理",
+            ProcessStatus.EXPORTED: "已导出",
+        }
 
         header_font = Font(name="微软雅黑", bold=True, color="FFFFFF", size=12)
         header_fill = PatternFill("solid", fgColor="409EFF")
@@ -237,7 +245,7 @@ class CompanyOpinionService:
         latest = await rep.get_detail_analysis_info(detail_id)
         if not latest:
             raise ValueError("详情不存在")
-        if latest["process_status"] == 2:
+        if latest["process_status"] == ProcessStatus.MANUAL_CONFIRMED:
             raise ValueError("数据已被修改，请重试")
         content = (
             content_summary

@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.opinion.opinion_detail_tag_repository import (
     OpinionDetailTagRepository,
 )
-from backend.app.opinion.opinion_model import OpinionDetailTag
+from backend.app.opinion.opinion_model import OpinionDetailTag, ProcessStatus
 from backend.app.opinion.opinion_repository import CompanyOpinionRepository
 from backend.app.opinion.opinion_schema import OpinionDetailTagParam
 from backend.app.tag.tag_model import SubTagDB, TagDB
@@ -24,7 +24,7 @@ class OpinionDetailTagService:
         db: AsyncSession,
         detail_id: int,
         param: OpinionDetailTagParam,
-        process_status: int = 2,
+        process_status: int = ProcessStatus.MANUAL_CONFIRMED,
     ) -> OpinionDetailTag:
         tag_rep = TagRepository(db)
         tag = await tag_rep.get_by_id(TagDB, param.tag_id)
@@ -70,7 +70,10 @@ class OpinionDetailTagService:
             raise ValueError("详情不存在")
         await tag_rep.delete(id)
         updated = await detail_rep.update_detail_tag_count(
-            detail["id"], detail["version"], -1, process_status=2
+            detail["id"],
+            detail["version"],
+            -1,
+            process_status=ProcessStatus.MANUAL_CONFIRMED,
         )
         if not updated:
             raise ValueError("数据已被修改，请重试")

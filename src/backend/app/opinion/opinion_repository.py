@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.opinion.opinion_model import (
     OpinionResultDB,
     OpinionResultDetailDB,
+    ProcessStatus,
 )
 from backend.app.opinion.opinion_schema import (
     OpinionDetailQueryParam,
@@ -88,12 +89,9 @@ class CompanyOpinionRepository:
             conditions.append("r.search_time <= :search_time_end")
             params["search_time_end"] = query.search_time_end
         if query.process_status:
-            status_keys: list[str] = []
-            for index, status in enumerate(query.process_status):
-                key = f"process_status_{index}"
-                status_keys.append(f":{key}")
-                params[key] = status
-            conditions.append(f"d.process_status IN ({', '.join(status_keys)})")
+            # 状态值为 Pydantic 校验过的整数，直接以数字拼接比较
+            status_values = ", ".join(str(int(s)) for s in query.process_status)
+            conditions.append(f"d.process_status IN ({status_values})")
         if query.has_tag is True:
             conditions.append("d.tag_count > 0")
         elif query.has_tag is False:
@@ -247,15 +245,15 @@ class CompanyOpinionRepository:
 
         传入 content 时同步覆盖详情内容（网页内容整理总结）
         """
-        stmt = text("""
+        stmt = text(f"""
             UPDATE opinion_result_detail
             SET analysis_result = :analysis_result,
                 content = COALESCE(:content, content),
                 analysis_time = NOW(),
-                process_status = 1,
+                process_status = {ProcessStatus.AI_PROCESSED},
                 version = version + 1
             WHERE id = :detail_id AND version = :version
-              AND process_status IN (0, 1)
+              AND process_status IN ({ProcessStatus.UNPROCESSED}, {ProcessStatus.AI_PROCESSED})
             RETURNING id
         """)
         row = (

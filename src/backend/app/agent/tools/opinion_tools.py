@@ -1,6 +1,6 @@
 from backend.app.agent.ds_agent.tools import FunctionToolRegistry
 from backend.app.opinion.opinion_detail_tag_service import OpinionDetailTagService
-from backend.app.opinion.opinion_model import OpinionDetailTag
+from backend.app.opinion.opinion_model import OpinionDetailTag, ProcessStatus
 from backend.app.opinion.opinion_schema import OpinionDetailTagParam
 from backend.app.tag.tag_service import TagService
 from backend.database.db import open_db_transaction
@@ -37,7 +37,7 @@ def build_opinion_tools() -> FunctionToolRegistry:
                     tag_id=tag_id,
                     sub_tag_id=sub_tag_id,
                 ),
-                process_status=1,
+                process_status=ProcessStatus.AI_PROCESSED,
             )
         return {
             "success": True,
