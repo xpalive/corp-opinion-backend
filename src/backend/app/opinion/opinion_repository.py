@@ -94,6 +94,18 @@ class CompanyOpinionRepository:
                 status_keys.append(f":{key}")
                 params[key] = status
             conditions.append(f"d.process_status IN ({', '.join(status_keys)})")
+        if query.has_tag is True:
+            conditions.append("d.tag_count > 0")
+        elif query.has_tag is False:
+            conditions.append("d.tag_count = 0")
+        if query.analysis_time_start:
+            conditions.append("d.analysis_time >= CAST(:analysis_time_start AS date)")
+            params["analysis_time_start"] = query.analysis_time_start
+        if query.analysis_time_end:
+            conditions.append(
+                "d.analysis_time < CAST(:analysis_time_end AS date) + INTERVAL '1 day'"
+            )
+            params["analysis_time_end"] = query.analysis_time_end
         return " AND ".join(conditions), params
 
     async def paginated_details(

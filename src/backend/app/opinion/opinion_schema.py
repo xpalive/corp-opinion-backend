@@ -21,6 +21,12 @@ class OpinionDetailQueryParam(OpinionQueryParam):
         default=None,
         description="处理状态筛选，可传多个：0未处理、1AI处理、2人员处理、3已导出",
     )
+    has_tag: bool | None = Field(
+        default=None,
+        description="是否有标签：true 标签数大于0，false 标签数等于0",
+    )
+    analysis_time_start: date | None = Field(default=None, description="AI分析时间开始")
+    analysis_time_end: date | None = Field(default=None, description="AI分析时间结束")
 
 
 class OpinionDetailParam(BaseModel):
