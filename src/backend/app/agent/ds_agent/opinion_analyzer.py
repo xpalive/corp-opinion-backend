@@ -56,11 +56,50 @@ def _parse_analysis_output(raw: str) -> tuple[str, str | None]:
     return text[:MAX_ANALYSIS_TEXT_LENGTH], None
 
 
+class OpinionAnalyzer:
+    """企业舆情 AI 分析器基类，子类可覆盖 system_prompt 后自注册"""
+
+    system_prompt: str = OPINION_ANALYZER_SYSTEM_PROMPT
+
+    def __init__(self, model: str | None = None) -> None:
+        self.model = model
+
+    def _build_messages(self, detail: dict) -> list[dict]:
+        return [
+            {"role": "system", "content": self.system_prompt},
+            {
+                "role": "user",
+                "content": (
+                    f"舆情详情ID：{detail['id']}\n"
+                    f"企业名称：{detail['company_name']}\n"
+                    f"统一社会信用代码：{detail['company_credit_code']}\n"
+                    f"网页标题：{detail['title'] or ''}\n"
+                    f"网页链接：{detail['url']}\n"
+                    f"关键词数据分类：{detail['data_category'] or ''}"
+                ),
+            },
+        ]
+
+    async def analyze(self, detail: dict) -> tuple[str, str | None]:
+        """根据详情信息调用模型分析，返回（分析结果，网页内容整理总结）"""
+        tool_registry = build_opinion_tools()
+        async with DeepSeekAgentClient(tools=tool_registry, model=self.model) as client:
+            raw_result = await client.chat(
+                self._build_messages(detail),
+                tools=[DEEPSEEK_READ_URL_TOOL],
+            )
+        return _parse_analysis_output(raw_result)
+
+
 async def analyze_opinion_detail(
     detail_id: int,
     model: str | None = None,
 ) -> dict:
     """根据舆情详情ID读取网页内容、AI分析并自动打标签"""
+    # 局部导入避免与 analyzer 模块的初始化顺序产生循环依赖
+    from backend.app.agent.ds_agent.analyzers.registry import get_analyzer_registry
+    from backend.app.analyzer.analyzer_repository import DataOwnerAnalyzerRepository
+
     lock = _detail_locks.get(detail_id)
     if lock is None:
         lock = asyncio.Lock()
@@ -75,6 +114,13 @@ async def analyze_opinion_detail(
                 detail = await CompanyOpinionService().get_detail_analysis_info(
                     db, detail_id
                 )
+                analyzer_key = (
+                    await DataOwnerAnalyzerRepository(db).get_analyzer_key(
+                        detail["data_owner"]
+                    )
+                    if detail
+                    else None
+                )
             if not detail:
                 raise ValueError("详情不存在")
             if detail["process_status"] != ProcessStatus.UNPROCESSED:
@@ -86,29 +132,20 @@ async def analyze_opinion_detail(
                 }
             if not detail["url"]:
                 raise ValueError("详情缺少链接，无法分析")
+            # 数据归属未关联分析器时直接跳过，返回空结果
+            if not analyzer_key:
+                return {
+                    "detail_id": detail_id,
+                    "processed": False,
+                    "process_status": detail["process_status"],
+                    "analysis_result": detail["analysis_result"],
+                }
+            definition = get_analyzer_registry().get(analyzer_key)
+            if not definition:
+                raise ValueError("分析器不存在")
 
-            tool_registry = build_opinion_tools()
-            messages = [
-                {"role": "system", "content": OPINION_ANALYZER_SYSTEM_PROMPT},
-                {
-                    "role": "user",
-                    "content": (
-                        f"舆情详情ID：{detail_id}\n"
-                        f"企业名称：{detail['company_name']}\n"
-                        f"统一社会信用代码：{detail['company_credit_code']}\n"
-                        f"网页标题：{detail['title'] or ''}\n"
-                        f"网页链接：{detail['url']}\n"
-                        f"关键词数据分类：{detail['data_category'] or ''}"
-                    ),
-                },
-            ]
-
-            async with DeepSeekAgentClient(tools=tool_registry, model=model) as client:
-                raw_result = await client.chat(
-                    messages,
-                    tools=[DEEPSEEK_READ_URL_TOOL],
-                )
-            analysis_result, content_summary = _parse_analysis_output(raw_result)
+            analyzer = definition.analyzer_cls(model=model)
+            analysis_result, content_summary = await analyzer.analyze(detail)
 
             # 分析过程中智能体可能已调用打标签工具，导致 version/process_status 变化，
             # 回写时在同一事务内重新读取最新版本；若已被人工确认（状态 2）则拒绝覆盖；

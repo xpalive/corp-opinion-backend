@@ -1,0 +1,85 @@
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.agent.ds_agent.analyzers.registry import get_analyzer_registry
+from backend.app.analyzer.analyzer_model import AnalyzerOption, DataOwnerAnalyzer
+from backend.app.analyzer.analyzer_repository import DataOwnerAnalyzerRepository
+from backend.app.analyzer.analyzer_schema import DataOwnerAnalyzerParam
+from backend.app.data_owner.data_owner_repository import DataOwnerRepository
+
+
+class AnalyzerService:
+    def list_options(self) -> list[AnalyzerOption]:
+        return [
+            AnalyzerOption(
+                key=definition.key,
+                name=definition.name,
+                prompt=definition.analyzer_cls.system_prompt,
+            )
+            for definition in get_analyzer_registry().values()
+        ]
+
+    async def list_all(self, db: AsyncSession) -> list[DataOwnerAnalyzer]:
+        rows = await DataOwnerAnalyzerRepository(db).list_all()
+        owner_map = {
+            owner.code: owner.name
+            for owner in await DataOwnerRepository(db).list_all()
+        }
+        registry = get_analyzer_registry()
+        result = []
+        for row in rows:
+            definition = registry.get(row.analyzer_key)
+            result.append(
+                DataOwnerAnalyzer(
+                    id=row.id,
+                    data_owner=row.data_owner,
+                    data_owner_name=owner_map.get(row.data_owner, row.data_owner),
+                    analyzer_key=row.analyzer_key,
+                    analyzer_name=definition.name if definition else row.analyzer_key,
+                    analyzer_prompt=(
+                        definition.analyzer_cls.system_prompt if definition else ""
+                    ),
+                )
+            )
+        return result
+
+    async def _validate(
+        self,
+        db: AsyncSession,
+        param: DataOwnerAnalyzerParam,
+        exclude_id: int | None = None,
+    ) -> None:
+        owner = await DataOwnerRepository(db).get_by_code(param.data_owner)
+        if not owner:
+            raise ValueError("数据归属不存在")
+        if param.analyzer_key not in get_analyzer_registry():
+            raise ValueError("不支持的分析器")
+        existing = await DataOwnerAnalyzerRepository(db).get_by_data_owner(
+            param.data_owner
+        )
+        if existing and existing.id != exclude_id:
+            raise ValueError("该数据归属已关联分析器")
+
+    async def create(self, db: AsyncSession, param: DataOwnerAnalyzerParam) -> int:
+        await self._validate(db, param)
+        obj = await DataOwnerAnalyzerRepository(db).add(
+            data_owner=param.data_owner,
+            analyzer_key=param.analyzer_key,
+        )
+        return obj.id
+
+    async def update(
+        self, db: AsyncSession, id: int, param: DataOwnerAnalyzerParam
+    ) -> None:
+        rep = DataOwnerAnalyzerRepository(db)
+        row = await rep.get_by_id(id)
+        if not row:
+            raise ValueError("配置不存在")
+        await self._validate(db, param, exclude_id=id)
+        await rep.update(
+            id,
+            data_owner=param.data_owner,
+            analyzer_key=param.analyzer_key,
+        )
+
+    async def delete(self, db: AsyncSession, id: int) -> None:
+        await DataOwnerAnalyzerRepository(db).delete(id)

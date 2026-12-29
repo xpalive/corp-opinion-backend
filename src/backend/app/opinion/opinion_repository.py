@@ -224,7 +224,8 @@ class CompanyOpinionRepository:
         stmt = text("""
             SELECT d.id, d.url, d.title, d.analysis_result, d.process_status, d.version,
                    d.tag_count,
-                   r.company_name, r.company_credit_code, r.data_category, r.ai_provider
+                   r.company_name, r.company_credit_code, r.data_category, r.ai_provider,
+                   r.data_owner
             FROM opinion_result_detail d
             INNER JOIN opinion_result r ON r.id = d.result_id
             WHERE d.id = :detail_id
