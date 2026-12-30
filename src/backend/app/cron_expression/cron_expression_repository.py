@@ -35,15 +35,17 @@ class CronExpressionRepository:
     async def swap_sorts(
         self, first: CronExpressionDB, second: CronExpressionDB
     ) -> None:
+        # 先缓存原始排序值，避免第一条 update 同步 ORM 对象后导致交换失效
+        first_sort, second_sort = first.sort, second.sort
         await self.session.execute(
             update(CronExpressionDB)
             .where(CronExpressionDB.id == first.id)
-            .values(sort=second.sort)
+            .values(sort=second_sort)
         )
         await self.session.execute(
             update(CronExpressionDB)
             .where(CronExpressionDB.id == second.id)
-            .values(sort=first.sort)
+            .values(sort=first_sort)
         )
 
     async def max_sort(self) -> int:

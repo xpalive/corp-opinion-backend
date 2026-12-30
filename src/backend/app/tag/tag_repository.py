@@ -56,11 +56,13 @@ class TagRepository:
     async def swap_sorts(
         self, model: type[TagDB] | type[SubTagDB], first, second
     ) -> None:
+        # 先缓存原始排序值，避免第一条 update 同步 ORM 对象后导致交换失效
+        first_sort, second_sort = first.sort, second.sort
         await self.session.execute(
-            update(model).where(model.id == first.id).values(sort=second.sort)
+            update(model).where(model.id == first.id).values(sort=second_sort)
         )
         await self.session.execute(
-            update(model).where(model.id == second.id).values(sort=first.sort)
+            update(model).where(model.id == second.id).values(sort=first_sort)
         )
 
     async def add(self, model: type[TagDB] | type[SubTagDB], **values):

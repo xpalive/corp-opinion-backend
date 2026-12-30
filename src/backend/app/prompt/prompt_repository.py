@@ -49,11 +49,13 @@ class PromptRepository:
         return (await self.session.execute(stmt.limit(1))).scalar_one_or_none()
 
     async def swap_sorts(self, first: PromptDB, second: PromptDB) -> None:
+        # 先缓存原始排序值，避免第一条 update 同步 ORM 对象后导致交换失效
+        first_sort, second_sort = first.sort, second.sort
         await self.session.execute(
-            update(PromptDB).where(PromptDB.id == first.id).values(sort=second.sort)
+            update(PromptDB).where(PromptDB.id == first.id).values(sort=second_sort)
         )
         await self.session.execute(
-            update(PromptDB).where(PromptDB.id == second.id).values(sort=first.sort)
+            update(PromptDB).where(PromptDB.id == second.id).values(sort=first_sort)
         )
 
     async def max_sort(self) -> int:
