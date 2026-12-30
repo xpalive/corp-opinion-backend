@@ -47,6 +47,20 @@ async def detail(
         )
 
 
+@router.get("/status/{id}", summary="获取企业舆情缓存状态及分析结果")
+async def get_status(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    serv: DependsOpinionCacheService,
+    id: int = Path(..., description="缓存结果主键ID"),
+) -> ResponseModel:
+    try:
+        return response_base.success(data=await serv.get_status(db, id))
+    except ValueError as e:
+        return response_base.fail(
+            res=CustomResponse(code=CustomResponseCode.HTTP_400, msg=str(e))
+        )
+
+
 @router.delete("/result/{id}", summary="删除企业舆情结果")
 async def delete_result(
     db: Annotated[AsyncSession, Depends(get_db_transaction)],

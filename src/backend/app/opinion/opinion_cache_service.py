@@ -16,6 +16,7 @@ from backend.app.ai_provider.search.search_mapper import DetailMapper
 from backend.app.company.company_repository import CompanyRepository
 from backend.app.opinion.opinion_cache_model import (
     CacheProcessStatus,
+    OpinionCacheStatus,
     OpinionResultCacheDB,
 )
 from backend.app.opinion.opinion_cache_repository import (
@@ -27,13 +28,13 @@ from backend.app.opinion.opinion_model import (
     OpinionResultDetail,
 )
 from backend.app.opinion.opinion_repository import CompanyOpinionRepository
-from backend.app.post_analyzer.post_analyzer_repository import (
-    DataOwnerPostAnalyzerRepository,
-)
 from backend.app.opinion.opinion_schema import (
     OpinionDetailParam,
     OpinionQueryParam,
     OpinionSearchParam,
+)
+from backend.app.post_analyzer.post_analyzer_repository import (
+    DataOwnerPostAnalyzerRepository,
 )
 from backend.app.prompt.prompt_repository import PromptRepository
 from backend.app.prompt.prompt_service import PromptService
@@ -93,6 +94,17 @@ class OpinionCacheService:
     async def get_detail(self, db: AsyncSession, id: int) -> OpinionResultCacheDB | None:
         """获取缓存舆情结果"""
         return await OpinionResultCacheRepository(db).get_by_id(id)
+
+    async def get_status(self, db: AsyncSession, id: int) -> OpinionCacheStatus:
+        """获取缓存舆情处理状态及后置筛选器分析结果"""
+        result = await OpinionResultCacheRepository(db).get_by_id(id)
+        if not result:
+            raise ValueError("结果不存在")
+        return OpinionCacheStatus(
+            id=result.id,
+            process_status=result.process_status,
+            analysis_result=result.analysis_result,
+        )
 
     async def post_ai_analyze_processed(
         self, db: AsyncSession, id: int, analysis_result: str | None = None

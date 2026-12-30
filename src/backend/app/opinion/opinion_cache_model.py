@@ -100,3 +100,11 @@ class OpinionCacheResult(BaseModel):
     process_status: int | None = Field(default=None, description="处理状态")
     analysis_result: str | None = Field(default=None, description="分析结果")
     content_summary: str | None = Field(default=None, description="内容总结")
+
+
+class OpinionCacheStatus(BaseModel):
+    """企业舆情缓存处理状态与 AI 筛选结果"""
+
+    id: int = Field(description="舆情缓存主键")
+    process_status: int = Field(description="处理状态")
+    analysis_result: str | None = Field(default=None, description="分析结果")
