@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from backend.app.ai_provider.search.base_search import Searcher
+from backend.app.ai_provider.search.search_mapper import DetailMapper
 from backend.core.conf import settings
 
 
@@ -12,8 +14,8 @@ class ProviderDefinition:
     key: str
     name: str
     config_template_path: str
-    searcher_cls: type
-    detail_mapper_cls: type
+    searcher_cls: Searcher
+    detail_mapper_cls: DetailMapper
 
 
 _PROVIDER_REGISTRY: dict[str, ProviderDefinition] = {}

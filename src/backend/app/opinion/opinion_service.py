@@ -13,6 +13,8 @@ from backend.app.ai_provider.provider_registry import (
     get_provider_definition_by_name,
     get_provider_registry,
 )
+from backend.app.ai_provider.search.base_search import Searcher
+from backend.app.ai_provider.search.search_mapper import DetailMapper
 from backend.app.analyzer.analyzer_repository import DataOwnerAnalyzerRepository
 from backend.app.company.company_repository import CompanyRepository
 from backend.app.data_owner.data_owner_repository import DataOwnerRepository
@@ -187,7 +189,9 @@ class CompanyOpinionService:
                 cell.font = body_font
                 cell.border = thin_border
                 cell.alignment = (
-                    center_alignment if col_index in centered_columns else wrap_alignment
+                    center_alignment
+                    if col_index in centered_columns
+                    else wrap_alignment
                 )
                 if row_index % 2 == 0:
                     cell.fill = stripe_fill
@@ -220,9 +224,7 @@ class CompanyOpinionService:
         return OpinionResultDetail(
             **orm_mapper.to_dict(result),
             prompt=prompt,
-            references=orm_mapper.list_to_dto(
-                objs=details, dto_cls=OpinionReference
-            ),
+            references=orm_mapper.list_to_dto(objs=details, dto_cls=OpinionReference),
         )
 
     async def delete_result(self, db: AsyncSession, result_id: int) -> None:
@@ -231,9 +233,7 @@ class CompanyOpinionService:
     async def update_detail_status(
         self, db: AsyncSession, ids: list[int], process_status: int
     ) -> None:
-        await CompanyOpinionRepository(db).update_detail_status(
-            ids, process_status
-        )
+        await CompanyOpinionRepository(db).update_detail_status(ids, process_status)
 
     async def complete_analysis_result(
         self,
@@ -253,9 +253,7 @@ class CompanyOpinionService:
         if latest["process_status"] == ProcessStatus.MANUAL_CONFIRMED:
             raise ValueError("数据已被修改，请重试")
         content = (
-            content_summary
-            if latest["tag_count"] > 0 and content_summary
-            else None
+            content_summary if latest["tag_count"] > 0 and content_summary else None
         )
         updated = await rep.update_detail_analysis_result(
             detail_id, latest["version"], analysis_result, content=content
@@ -266,9 +264,7 @@ class CompanyOpinionService:
     async def get_detail_analysis_info(
         self, db: AsyncSession, detail_id: int
     ) -> dict | None:
-        return await CompanyOpinionRepository(db).get_detail_analysis_info(
-            detail_id
-        )
+        return await CompanyOpinionRepository(db).get_detail_analysis_info(detail_id)
 
     async def analyze_opinion_detail(self, detail_id: int) -> OpinionAnalyzeResult:
         """根据详情所属数据归属选择对应的 AI 分析器执行分析"""
@@ -299,8 +295,6 @@ class CompanyOpinionService:
         if not definition:
             raise ValueError("分析器不存在")
 
-        
-
         analyzer = definition.analyzer_cls()
         return await analyzer.analyze(detail_id)
 
@@ -310,9 +304,7 @@ class CompanyOpinionService:
         """关键词数据分类转换为下属二级标签名称"""
         if not data_category:
             return None
-        sub_tags = await TagRepository(session).list_sub_tags_by_category(
-            data_category
-        )
+        sub_tags = await TagRepository(session).list_sub_tags_by_category(data_category)
         return ",".join(tag.name for tag in sub_tags) or None
 
     async def _render_prompt(
@@ -354,13 +346,13 @@ class CompanyOpinionService:
             if existing and not param.force:
                 next_update_time = existing.next_update_time
                 if isinstance(next_update_time, str):
-                    next_update_time = date.fromisoformat(
-                        str(next_update_time)[:10]
-                    )
+                    next_update_time = date.fromisoformat(str(next_update_time)[:10])
                 if date.today() < next_update_time:
                     return existing.id
 
-            keyword_names = await self._resolve_keyword_names(session, param.data_category)
+            keyword_names = await self._resolve_keyword_names(
+                session, param.data_category
+            )
 
             if param.prompt_id:
                 prompt = await PromptRepository(session).get_by_id(param.prompt_id)
@@ -386,8 +378,8 @@ class CompanyOpinionService:
         provider_name = definition.name
         searcher_cls = definition.searcher_cls
 
-        searcher = searcher_cls(json.loads(provider_config))
-        
+        searcher: Searcher = searcher_cls(json.loads(provider_config))
+
         # ai search
         search_result = await searcher.search(content, role)
 
@@ -420,7 +412,7 @@ class CompanyOpinionService:
         if not definition or not definition.detail_mapper_cls:
             raise ValueError("未配置该供应商的持久化实现")
         async with open_db_transaction() as session:
-            mapper = definition.detail_mapper_cls()
+            mapper: DetailMapper = definition.detail_mapper_cls()
             details = [mapper.build_detail(ref) for ref in references]
             return await CompanyOpinionRepository(session).save_search_result(
                 result, details

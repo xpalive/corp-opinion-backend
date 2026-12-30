@@ -9,12 +9,6 @@ from backend.app.ai_provider.search.search_model import SearchResult
 class QianfanSearcher(Searcher):
     """百度千帆 AI 搜索远程接口调用"""
 
-    def __init__(self, config: dict):
-        self._url = config["url"]
-        self._api_key = config["api_key"]
-        # 除 url、api_key 外的配置项作为请求体参数
-        self._body = {k: v for k, v in config.items() if k not in ("url", "api_key")}
-
     async def search(self, content: str, role: str = "user") -> SearchResult:
         body = {
             "messages": [{"content": content, "role": role}],

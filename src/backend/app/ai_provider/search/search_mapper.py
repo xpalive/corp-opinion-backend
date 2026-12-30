@@ -1,4 +1,13 @@
-class DeepSeekDetailMapper:
+from abc import abstractmethod
+
+
+class DetailMapper:
+    @abstractmethod
+    def build_detail(self, ref: dict) -> dict:
+        """搜索结果详情字段映射"""
+        
+
+class DeepSeekDetailMapper(DetailMapper):
     """深度求索搜索结果详情字段映射"""
 
     def build_detail(self, ref: dict) -> dict:
@@ -10,7 +19,7 @@ class DeepSeekDetailMapper:
         }
 
 
-class QianfanDetailMapper:
+class QianfanDetailMapper(DetailMapper):
     """百度千帆搜索结果详情字段映射"""
 
     def build_detail(self, ref: dict) -> dict:
