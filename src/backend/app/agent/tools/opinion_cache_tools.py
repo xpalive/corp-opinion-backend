@@ -1,5 +1,6 @@
 from backend.app.agent.ds_agent.tools import FunctionToolRegistry
 from backend.app.opinion.opinion_cache_service import OpinionCacheService
+from backend.app.tag.tag_service import TagService
 from backend.database.db import open_db_transaction
 
 
@@ -15,5 +16,13 @@ def build_opinion_cache_tools() -> FunctionToolRegistry:
         async with open_db_transaction() as db:
             result_id = await OpinionCacheService().move_to_result(db, id)
         return {"success": True, "result_id": result_id}
+    
+    @registry.tool(
+            name="query_tags_by_category",
+            description="根据关键词数据分类(data_category)查询对应的一级、二级标签列表",
+        )
+    async def query_tags_by_category(data_category: str) -> dict:
+        async with open_db_transaction() as db:
+            return await TagService().get_tag_list_by_category(db, data_category)
 
     return registry
