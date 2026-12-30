@@ -1,4 +1,4 @@
-from sqlalchemy import bindparam, select, text
+from sqlalchemy import bindparam, delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -283,6 +283,13 @@ class CompanyOpinionRepository:
             )
         ).mappings().first()
         return row is not None
+
+    async def delete_details(self, ids: list[int]) -> None:
+        if not ids:
+            return
+        await self.session.execute(
+            delete(OpinionResultDetailDB).where(OpinionResultDetailDB.id.in_(ids))
+        )
 
     async def update_detail_status(self, ids: list[int], process_status: int) -> None:
         if not ids:

@@ -56,6 +56,12 @@ class OpinionDetailStatusParam(BaseModel):
     )
 
 
+class OpinionDetailDeleteParam(BaseModel):
+    """企业舆情详情批量删除参数"""
+
+    ids: list[int] = Field(min_length=1, description="详情主键列表")
+
+
 class OpinionAnalyzeParam(BaseModel):
     """企业舆情详情 AI 分析参数"""
 

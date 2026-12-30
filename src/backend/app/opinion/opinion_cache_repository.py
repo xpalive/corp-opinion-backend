@@ -1,4 +1,4 @@
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +63,21 @@ class OpinionResultCacheRepository:
         stmt = select(OpinionResultCacheDB).where(OpinionResultCacheDB.id == id)
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
+    async def update_process_status(
+        self,
+        id: int,
+        process_status: int,
+        analysis_result: str | None = None,
+    ) -> None:
+        values: dict = {"process_status": process_status}
+        if analysis_result is not None:
+            values["analysis_result"] = analysis_result
+        await self.session.execute(
+            update(OpinionResultCacheDB)
+            .where(OpinionResultCacheDB.id == id)
+            .values(**values)
+        )
+
     async def list_details(
         self, result_id: int
     ) -> list[OpinionResultDetailCacheDB]:
@@ -116,6 +131,7 @@ class OpinionResultCacheRepository:
                 "data_category": result_stmt.excluded.data_category,
                 "prompt_id": result_stmt.excluded.prompt_id,
                 "process_status": CacheProcessStatus.UNPROCESSED,
+                "analysis_result": None,
             },
         )
         await self.session.execute(result_stmt)

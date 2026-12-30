@@ -1,6 +1,9 @@
 from fastapi import APIRouter
 
 from backend.app.agent.ds_agent.analyzers.registry import get_analyzer_registry
+from backend.app.agent.ds_agent.post_analyzers.registry import (
+    get_analyzer_registry as get_post_analyzer_registry,
+)
 from backend.app.ai_provider.ai_provider_router import router as ai_provider_router
 from backend.app.ai_provider.provider_registry import get_provider_registry
 from backend.app.analyzer.analyzer_router import router as analyzer_router
@@ -13,6 +16,9 @@ from backend.app.opinion.opinion_cache_router import (
     router as opinion_cache_router,
 )
 from backend.app.opinion.opinion_router import router as opinion_router
+from backend.app.post_analyzer.post_analyzer_router import (
+    router as post_analyzer_router,
+)
 from backend.app.prompt.prompt_router import router as prompt_router
 from backend.app.scheduled_task.scheduled_task_router import (
     router as scheduled_task_router,
@@ -29,6 +35,7 @@ router.include_router(cron_expression_router)
 router.include_router(data_owner_router)
 router.include_router(opinion_cache_router)
 router.include_router(opinion_router)
+router.include_router(post_analyzer_router)
 router.include_router(prompt_router)
 router.include_router(scheduled_task_router)
 router.include_router(tag_router)
@@ -37,3 +44,4 @@ router.include_router(tag_router)
 get_provider_registry()
 get_task_registry()
 get_analyzer_registry()
+get_post_analyzer_registry()

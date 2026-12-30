@@ -172,6 +172,9 @@ class CompanyOpinionService:
     ) -> None:
         await CompanyOpinionRepository(db).update_detail_status(ids, process_status)
 
+    async def delete_details(self, db: AsyncSession, ids: list[int]) -> None:
+        await CompanyOpinionRepository(db).delete_details(ids)
+
     async def complete_analysis_result(
         self,
         db: AsyncSession,

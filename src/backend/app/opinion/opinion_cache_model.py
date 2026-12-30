@@ -1,5 +1,6 @@
 from datetime import date, datetime
 
+from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -11,7 +12,8 @@ class CacheProcessStatus:
     """企业舆情搜索缓存处理状态常量"""
 
     UNPROCESSED = 0  # 未处理
-    PROCESSED = 1  # 已处理
+    PROCESSED_NOT_MIGRATED = 10  # 已处理未迁移
+    PROCESSED_MIGRATED = 11  # 已处理已迁移
 
 
 class OpinionResultCacheDB(BaseDB):
@@ -41,6 +43,7 @@ class OpinionResultCacheDB(BaseDB):
     next_update_time: Mapped[date]
     data_category: Mapped[str | None] = mapped_column(nullable=True)
     prompt_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    analysis_result: Mapped[str | None] = mapped_column(nullable=True)
     process_status: Mapped[int] = mapped_column(
         default=CacheProcessStatus.UNPROCESSED, server_default=text("0")
     )
@@ -87,3 +90,13 @@ class OpinionResultDetailCacheDB(BaseDB):
         default=0, server_default=text("0")
     )
     version: Mapped[int] = mapped_column(default=0, server_default=text("0"))
+
+
+class OpinionCacheResult(BaseModel):
+    """企业舆情缓存 AI 筛选结果"""
+
+    id: int = Field(description="舆情缓存主键")
+    processed: bool = Field(description="是否完成 AI 筛选")
+    process_status: int | None = Field(default=None, description="处理状态")
+    analysis_result: str | None = Field(default=None, description="分析结果")
+    content_summary: str | None = Field(default=None, description="内容总结")

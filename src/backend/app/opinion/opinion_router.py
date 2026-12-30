@@ -14,6 +14,7 @@ from backend.app.opinion.opinion_model import (
     OpinionDetailTag,
 )
 from backend.app.opinion.opinion_schema import (
+    OpinionDetailDeleteParam,
     OpinionDetailQueryParam,
     OpinionDetailStatusParam,
     OpinionDetailTagParam,
@@ -76,6 +77,16 @@ async def update_detail_status(
     serv: DependsCompanyOpinionService,
 ) -> ResponseModel:
     await serv.update_detail_status(db, param.ids, param.process_status)
+    return response_base.success()
+
+
+@router.delete("/detail", summary="批量删除企业舆情详情")
+async def delete_details(
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
+    param: Annotated[OpinionDetailDeleteParam, Body()],
+    serv: DependsCompanyOpinionService,
+) -> ResponseModel:
+    await serv.delete_details(db, param.ids)
     return response_base.success()
 
 
