@@ -2,8 +2,6 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
-from backend.core.conf import settings
-
 from .tools import FunctionToolRegistry
 
 
@@ -12,19 +10,19 @@ class DeepSeekAgentClient:
 
     def __init__(
         self,
-        api_key: str | None = None,
-        base_url: str | None = None,
-        model: str | None = None,
+        api_key: str,
+        base_url: str,
+        model: str,
         *,
         tools: FunctionToolRegistry | None = None,
         max_tool_rounds: int = 5,
         timeout: float | None = None,
     ) -> None:
-        self.api_key = api_key or settings.DS_AGENT_API_KEY
-        self.base_url = base_url or settings.DS_AGENT_BASE_URL
-        self.model = model or settings.DS_AGENT_MODEL
-        if not self.api_key:
-            raise ValueError("缺少 DeepSeek 智能体 api_key，请配置 DS_AGENT_API_KEY")
+        if not api_key:
+            raise ValueError("缺少 DeepSeek 智能体 api_key")
+        self.api_key = api_key
+        self.base_url = base_url
+        self.model = model
         self.max_tool_rounds = max_tool_rounds
         self.tools = tools or FunctionToolRegistry()
         self._client = AsyncOpenAI(

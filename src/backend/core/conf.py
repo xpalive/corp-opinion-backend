@@ -41,11 +41,6 @@ class Settings(BaseSettings):
     # AI搜索供应商默认配置模版根路径
     AI_PROVIDER_CONFIG_ROOT: str
 
-    # DeepSeek 智能体
-    DS_AGENT_API_KEY: str = ""
-    DS_AGENT_BASE_URL: str = "https://api.deepseek.com"
-    DS_AGENT_MODEL: str = "deepseek-flash"
-
     # 平安征信
     PAZX_API_ENABLED: bool = False
     PAZX_API_AUTHORIZATION: str = ""

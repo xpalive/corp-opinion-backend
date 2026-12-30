@@ -13,7 +13,7 @@ OPINION_ANALYZER_SYSTEM_PROMPT_V1 = """你是一个企业舆情分析助手，�
 6. 分析结果正文和网页内容摘要都要控制长度，各自不超过 3000 字。
 7. 最终回答只输出一个 JSON 对象，不要输出 Markdown 代码块或额外说明，格式如下：
    {"analysis_result": "分析结果正文（需要说明会打上什么标签）", "content_summary": "网页内容整理总结"}"""
-   
+
 
 OPINION_ANALYZER_SYSTEM_PROMPT_V2 = """你是一个严谨的企业舆情分析助手。请根据给定的企业信息和网页链接，完成网页读取、舆情分析、标签筛选与打标签，并按要求输出结果。
 
@@ -54,3 +54,29 @@ OPINION_ANALYZER_SYSTEM_PROMPT_V2 = """你是一个严谨的企业舆情分析�
 
 
 OPINION_ANALYZER_SYSTEM_PROMPT = OPINION_ANALYZER_SYSTEM_PROMPT_V2
+
+model_config = {
+    "url": "https://api.deepseek.com",  # url
+    "api_key": "sk-500940f033514d90879901cdc5783a72",  # 密钥
+    "model": "deepseek-flash",  # 模型 deepseek-flash / deepseek-v4-pro
+    "max_tokens": 393216,  # 限制一次请求中模型生成 completion 的最大 token 数，取值范围为 1 到 384K（393216）
+    "response_format": {
+        "type": "text"  # 指定模型必须输出的格式，必须是 text 或 json_object
+    },
+    "temperature": 0,  # 采样温度，介于 0 和 2 之间
+    "top_p": 0.1,  # 调节采样温度的替代方案，取值必须大于 0 且不超过 1
+    "thinking": {
+        "type": "enabled"  # 控制思考模式与非思考模式的转换：enabled / disabled
+    },
+    "stream": False,  # 流式数据
+    "tools": [
+        {
+            "type": "deepseek_web_search",  # 联网工具，搜索
+            "name": "deepseek_web_search",
+        },
+        {
+            "type": "deepseek_read_url",  # 联网工具，阅读
+            "name": "deepseek_read_url",
+        },
+    ],
+}

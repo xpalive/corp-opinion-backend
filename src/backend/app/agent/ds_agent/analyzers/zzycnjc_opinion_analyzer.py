@@ -8,17 +8,15 @@ from backend.app.agent.ds_agent.analyzers.registry import (
     AnalyzerDefinition,
     register_analyzer,
 )
-from backend.app.agent.ds_agent.analyzers.zzycnjc_opinion_prompts import (
+from backend.app.agent.ds_agent.analyzers.zzycnjc_opinion_analyzer_config import (
     OPINION_ANALYZER_SYSTEM_PROMPT,
+    model_config,
 )
 from backend.app.agent.ds_agent.client import DeepSeekAgentClient
 from backend.app.agent.tools import build_opinion_tools
 from backend.app.opinion.opinion_model import OpinionAnalyzeResult, ProcessStatus
 from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.database.db import open_db_session, open_db_transaction
-
-# DeepSeek 模型内置的网页读取能力，需要配置在请求的 tools 中
-DEEPSEEK_READ_URL_TOOL = {"type": "deepseek_read_url", "name": "deepseek_read_url"}
 
 # AI 分析最大并发数
 MAX_CONCURRENT_ANALYSIS = 25
@@ -49,11 +47,27 @@ class ZzycnjcOpinionAnalyzer(Analyzer):
         ]
 
     async def _analyze(self, detail: dict) -> tuple[str, str | None]:
+        config = model_config
         tool_registry = build_opinion_tools()
-        async with DeepSeekAgentClient(tools=tool_registry, model=self.model) as client:
+        request_kwargs = {
+            "max_tokens": config["max_tokens"],
+            "response_format": config["response_format"],
+            "temperature": config["temperature"],
+            "top_p": config["top_p"],
+            "stream": config["stream"],
+        }
+        if config.get("thinking"):
+            request_kwargs["extra_body"] = {"thinking": config["thinking"]}
+        async with DeepSeekAgentClient(
+            api_key=config["api_key"],
+            base_url=config["url"],
+            model=config["model"],
+            tools=tool_registry,
+        ) as client:
             raw_result = await client.chat(
                 self._build_messages(detail),
-                tools=[DEEPSEEK_READ_URL_TOOL],
+                tools=config.get("tools"),
+                **request_kwargs,
             )
         return parse_analysis_output(raw_result)
 
