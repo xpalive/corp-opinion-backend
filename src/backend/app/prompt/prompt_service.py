@@ -33,7 +33,11 @@ class PromptService:
     async def create(self, db: AsyncSession, param: PromptParam) -> int:
         rep = PromptRepository(db)
         sort = await rep.max_sort() + 1
-        obj = await rep.add(**param.model_dump(), sort=sort)
+        obj = await rep.add(
+            **param.model_dump(),
+            prompt_type="用户提示词",
+            sort=sort,
+        )
         return obj.id
 
     async def update(self, db: AsyncSession, id: int, param: PromptParam) -> None:
