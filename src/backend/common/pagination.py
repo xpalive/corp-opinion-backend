@@ -55,7 +55,7 @@ class PaginationParam(BaseModel):
 
 def pagination_dep(
     page: int = Query(1, ge=1, description="页码"),
-    size: int = Query(10, ge=1, le=100, description="页大小"),
+    size: int = Query(10, ge=1, le=500, description="页大小"),
 ) -> PaginationParam:
     return PaginationParam(page=page, size=size)
 
