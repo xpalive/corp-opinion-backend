@@ -4,8 +4,8 @@ from backend.app.ai_provider.ai_provider_service import AiProviderService
 from backend.app.company.company_model import Company
 from backend.app.company.company_schema import CompanyQueryParam
 from backend.app.company.company_service import CompanyService
+from backend.app.opinion.opinion_cache_service import OpinionCacheService
 from backend.app.opinion.opinion_schema import OpinionSearchParam
-from backend.app.opinion.opinion_service import CompanyOpinionService
 from backend.app.prompt.prompt_service import PromptService
 from backend.app.scheduled_task.scheduled_task_runtime import TaskRunContext
 from backend.app.scheduled_task.tasks.registry import TaskDefinition, register_task
@@ -26,7 +26,7 @@ class OpinionSearchTaskConfig(BaseModel):
 async def run_opinion_search(
     config: OpinionSearchTaskConfig, ctx: TaskRunContext
 ) -> None:
-    serv = CompanyOpinionService()
+    serv = OpinionCacheService()
     query = CompanyQueryParam(data_owner=config.data_owner)
     page_indx: int = 1
     page_size: int = 100

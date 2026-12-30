@@ -7,5 +7,5 @@ class SearchResult:
 
     content: str
     finish_reason: str
-    usage: str
+    usage: dict = field(default_factory=dict)
     references: list[dict] = field(default_factory=list)

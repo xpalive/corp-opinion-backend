@@ -1,4 +1,3 @@
-import json
 from abc import ABC, abstractmethod
 from datetime import date
 
@@ -67,7 +66,7 @@ class Searcher(ABC):
         return SearchResult(
             content=content_text,
             finish_reason=choice["finish_reason"],
-            usage=json.dumps(data.get("usage", {}), ensure_ascii=False),
+            usage=data.get("usage") or {},
             references=list(references_by_url.values()),
         )
 

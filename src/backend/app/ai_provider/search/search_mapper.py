@@ -1,11 +1,12 @@
 from abc import abstractmethod
+from datetime import datetime
 
 
 class DetailMapper:
     @abstractmethod
     def build_detail(self, ref: dict) -> dict:
         """搜索结果详情字段映射"""
-        
+
 
 class DeepSeekDetailMapper(DetailMapper):
     """深度求索搜索结果详情字段映射"""
@@ -22,10 +23,19 @@ class DeepSeekDetailMapper(DetailMapper):
 class QianfanDetailMapper(DetailMapper):
     """百度千帆搜索结果详情字段映射"""
 
+    @staticmethod
+    def _parse_date(value: str | None) -> datetime | None:
+        if not value:
+            return None
+        try:
+            return datetime.fromisoformat(str(value).strip())
+        except ValueError:
+            return None
+
     def build_detail(self, ref: dict) -> dict:
         return {
             "content": ref.get("content"),
-            "date": ref.get("date"),
+            "date": self._parse_date(ref.get("date")),
             "icon": ref.get("icon"),
             "image": ref.get("image"),
             "title": ref.get("title"),

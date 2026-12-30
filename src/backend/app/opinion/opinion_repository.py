@@ -329,6 +329,19 @@ class CompanyOpinionRepository:
             "extra": stmt.excluded.extra,
         }
 
+    @staticmethod
+    def _unique_details(details: list[dict]) -> list[dict]:
+        """同批次按 url 去重，避免同一次搜索的重复引用触发唯一约束冲突"""
+        unique_details = []
+        seen_urls: set[str] = set()
+        for detail in details:
+            url = detail.get("url")
+            if not url or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            unique_details.append(detail)
+        return unique_details
+
     async def save_search_result(
         self, result: dict, details: list[dict]
     ) -> int:
@@ -350,15 +363,7 @@ class CompanyOpinionRepository:
         )
         await self.session.execute(result_stmt)
 
-        # 同批次按 url 去重，避免同一次搜索的重复引用触发唯一约束冲突
-        unique_details = []
-        seen_urls: set[str] = set()
-        for detail in details:
-            url = detail.get("url")
-            if not url or url in seen_urls:
-                continue
-            seen_urls.add(url)
-            unique_details.append(detail)
+        unique_details = self._unique_details(details)
 
         id_stmt = select(OpinionResultDB.id).where(
             OpinionResultDB.company_credit_code == result["company_credit_code"],

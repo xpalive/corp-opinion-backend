@@ -1,5 +1,3 @@
-import json
-
 import httpx
 
 from backend.app.ai_provider.search.base_search import Searcher
@@ -28,6 +26,6 @@ class QianfanSearcher(Searcher):
         return SearchResult(
             content=choice["message"]["content"],
             finish_reason=choice["finish_reason"],
-            usage=json.dumps(data.get("usage", {}), ensure_ascii=False),
+            usage=data.get("usage") or {},
             references=data.get("references") or [],
         )

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from pydantic import BaseModel, Field, field_serializer
-from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -42,7 +42,7 @@ class OpinionReference(BaseModel):
 
     id: int = Field(description="结果详情主键")
     content: str | None = Field(default=None, description="内容")
-    date: str | None = Field(default=None, description="时间")
+    date: datetime | None = Field(default=None, description="时间")
     icon: str | None = Field(default=None, description="图标")
     image: str | None = Field(default=None, description="图片")
     title: str | None = Field(default=None, description="标题")
@@ -59,7 +59,7 @@ class OpinionReference(BaseModel):
         default=0, description="处理状态：0未处理、1AI处理、2人员处理、3已导出"
     )
 
-    @field_serializer("create_time", "analysis_time")
+    @field_serializer("date", "create_time", "analysis_time")
     def _serialize_time(self, value: datetime | None) -> str | None:
         return _format_time(value)
 
@@ -69,7 +69,7 @@ class OpinionResultDetail(OpinionCard):
 
     content: str = Field(description="返回内容")
     finish_reason: str = Field(description="结束原因")
-    usage: str = Field(description="token使用情况")
+    usage: dict = Field(default_factory=dict, description="token使用情况")
     data_category: str | None = Field(default=None, description="搜索时选择的关键词数据分类")
     prompt_id: int | None = Field(default=None, description="搜索时使用的提示词主键")
     prompt: str | None = Field(
@@ -149,19 +149,19 @@ class OpinionResultDB(BaseDB):
         Index("idx_opinion_result_owner_provider", "data_owner", "ai_provider"),
         Index("idx_opinion_result_company", "company_id"),
     )
-    id: Mapped[int] = mapped_column(primary_key=True)
-    company_id: Mapped[int]
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    company_id: Mapped[int] = mapped_column(BigInteger)
     company_name: Mapped[str]
     company_credit_code: Mapped[str]
     content: Mapped[str]
     finish_reason: Mapped[str]
-    usage: Mapped[str]
+    usage: Mapped[dict] = mapped_column(JSONB)
     data_owner: Mapped[str]
     ai_provider: Mapped[str]
     search_time: Mapped[date]
     next_update_time: Mapped[date]
     data_category: Mapped[str | None] = mapped_column(nullable=True)
-    prompt_id: Mapped[int | None] = mapped_column(nullable=True)
+    prompt_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 class OpinionResultDetailDB(BaseDB):
@@ -172,13 +172,15 @@ class OpinionResultDetailDB(BaseDB):
         UniqueConstraint("result_id", "url", name="uq_opinion_detail_result_url"),
         Index("idx_opinion_result_detail_url", "url"),
     )
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     result_id: Mapped[int] = mapped_column(
-        ForeignKey("opinion_result.id", ondelete="CASCADE")
+        BigInteger, ForeignKey("opinion_result.id", ondelete="CASCADE")
     )
     url: Mapped[str]
     content: Mapped[str | None] = mapped_column(nullable=True)
-    date: Mapped[str | None] = mapped_column(nullable=True)
+    date: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     icon: Mapped[str | None] = mapped_column(nullable=True)
     image: Mapped[str | None] = mapped_column(nullable=True)
     title: Mapped[str | None] = mapped_column(nullable=True)
@@ -212,9 +214,9 @@ class OpinionResultDetailTagDB(BaseDB):
         Index("idx_opinion_detail_tag_detail", "detail_id"),
         Index("idx_opinion_detail_tag_sub", "sub_tag_id"),
     )
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     detail_id: Mapped[int] = mapped_column(
-        ForeignKey("opinion_result_detail.id", ondelete="CASCADE")
+        BigInteger, ForeignKey("opinion_result_detail.id", ondelete="CASCADE")
     )
     data_category: Mapped[str]
     tag_id: Mapped[int]
