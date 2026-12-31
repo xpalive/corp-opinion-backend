@@ -10,7 +10,7 @@ from backend.app.tag.tag_model import SubTag, SubTagDB, Tag, TagDB
 from backend.app.tag.tag_repository import TagRepository
 from backend.utils.utils import orm_mapper
 
-TAG_IMPORT_COLUMNS = ["数据分类", "一级标签", "二级标签"]
+TAG_IMPORT_COLUMNS = ["标签分类", "一级标签", "二级标签"]
 
 
 def _next_sort(rows: list) -> int:
@@ -77,16 +77,16 @@ class TagService:
             BytesIO(content), dtype=str, keep_default_na=False
         )
         if not all(col in df.columns for col in TAG_IMPORT_COLUMNS):
-            raise ValueError("Excel 表头必须包含：数据分类、一级标签、二级标签")
+            raise ValueError("Excel 表头必须包含：标签分类、一级标签、二级标签")
         df = df[TAG_IMPORT_COLUMNS].copy()
         for col in TAG_IMPORT_COLUMNS:
             df[col] = df[col].astype(str).str.strip()
-        df = df[(df["数据分类"] != "") & (df["一级标签"] != "")]
+        df = df[(df["标签分类"] != "") & (df["一级标签"] != "")]
         df = df.drop_duplicates(subset=TAG_IMPORT_COLUMNS, keep="first")
         return df.to_dict("records")
 
     async def import_tags(self, db: AsyncSession, rows: list[dict]) -> int:
-        """按 数据分类、一级标签、二级标签 去重导入，返回新增数量"""
+        """按 标签分类、一级标签、二级标签 去重导入，返回新增数量"""
         rep = TagRepository(db)
         tags = await rep.list_all(TagDB)
         tag_map = {(tag.data_category, tag.name): tag for tag in tags}
@@ -100,7 +100,7 @@ class TagService:
             )
         created = 0
         for row in rows:
-            data_category = row["数据分类"]
+            data_category = row["标签分类"]
             tag_name = row["一级标签"]
             sub_name = row["二级标签"]
             tag_key = (data_category, tag_name)
