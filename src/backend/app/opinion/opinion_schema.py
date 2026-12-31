@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -29,6 +30,9 @@ class OpinionDetailQueryParam(OpinionQueryParam):
     )
     analysis_time_start: date | None = Field(default=None, description="AI分析时间开始")
     analysis_time_end: date | None = Field(default=None, description="AI分析时间结束")
+    analysis_time_sort: Literal["asc", "desc"] | None = Field(
+        default=None, description="AI分析时间排序：asc升序、desc降序"
+    )
 
 
 class OpinionDetailParam(BaseModel):

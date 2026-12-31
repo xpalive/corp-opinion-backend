@@ -112,6 +112,12 @@ class CompanyOpinionRepository:
         page_info: PaginationParam,
     ) -> list[dict]:
         where, params = self._detail_filter(query)
+        if query.analysis_time_sort == "asc":
+            order_by = "d.analysis_time ASC NULLS LAST, r.id ASC, d.id ASC"
+        elif query.analysis_time_sort == "desc":
+            order_by = "d.analysis_time DESC NULLS LAST, r.id ASC, d.id ASC"
+        else:
+            order_by = "r.id ASC, d.id ASC"
         stmt = text(f"""
             SELECT d.id, d.result_id,
                    r.company_name, r.company_credit_code, r.data_owner, r.ai_provider,
@@ -121,7 +127,7 @@ class CompanyOpinionRepository:
             FROM opinion_result r
             INNER JOIN opinion_result_detail d ON d.result_id = r.id
             WHERE {where}
-            ORDER BY r.id ASC, d.id ASC
+            ORDER BY {order_by}
             LIMIT :limit OFFSET :offset
         """)
         params["limit"] = page_info.limit
