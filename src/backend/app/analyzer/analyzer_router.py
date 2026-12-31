@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path
+from fastapi import APIRouter, Body, Depends, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.analyzer import DependsAnalyzerService
@@ -28,8 +28,9 @@ async def list_options(
 async def list_all(
     db: Annotated[AsyncSession, Depends(get_db)],
     serv: DependsAnalyzerService,
+    data_owner: str | None = Query(None, description="数据归属"),
 ) -> ResponseSchemaModel[list[DataOwnerAnalyzer]]:
-    return response_base.success(data=await serv.list_all(db))
+    return response_base.success(data=await serv.list_all(db, data_owner))
 
 
 @router.post("", summary="新增数据归属与分析器关联")

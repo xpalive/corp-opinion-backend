@@ -8,8 +8,13 @@ class DataOwnerAnalyzerRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def list_all(self) -> list[DataOwnerAnalyzerDB]:
-        stmt = select(DataOwnerAnalyzerDB).order_by(DataOwnerAnalyzerDB.id)
+    async def list_all(
+        self, data_owner: str | None = None
+    ) -> list[DataOwnerAnalyzerDB]:
+        stmt = select(DataOwnerAnalyzerDB)
+        if data_owner:
+            stmt = stmt.where(DataOwnerAnalyzerDB.data_owner == data_owner)
+        stmt = stmt.order_by(DataOwnerAnalyzerDB.id)
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def get_by_id(self, id: int) -> DataOwnerAnalyzerDB | None:

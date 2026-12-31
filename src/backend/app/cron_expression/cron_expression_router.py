@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path
+from fastapi import APIRouter, Body, Depends, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.cron_expression import DependsCronExpressionService
@@ -23,8 +23,9 @@ router = APIRouter(prefix="/cron_expression", tags=["定时策略管理"])
 async def list_all(
     db: Annotated[AsyncSession, Depends(get_db)],
     serv: DependsCronExpressionService,
+    description: str | None = Query(None, description="表达式说明（模糊匹配）"),
 ) -> ResponseSchemaModel[list[CronExpression]]:
-    return response_base.success(data=await serv.list_all(db))
+    return response_base.success(data=await serv.list_all(db, description))
 
 
 @router.post("", summary="新增Cron表达式")

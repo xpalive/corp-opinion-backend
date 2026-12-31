@@ -9,17 +9,23 @@ class PromptRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def paginated(self, page_info: PaginationParam) -> list[PromptDB]:
+    async def paginated(
+        self, page_info: PaginationParam, name: str | None = None
+    ) -> list[PromptDB]:
+        stmt = select(PromptDB)
+        if name:
+            stmt = stmt.where(PromptDB.name.like(f"%{name}%"))
         stmt = (
-            select(PromptDB)
-            .order_by(PromptDB.sort, PromptDB.id)
+            stmt.order_by(PromptDB.sort, PromptDB.id)
             .offset(page_info.offset)
             .limit(page_info.limit)
         )
         return list((await self.session.execute(stmt)).scalars().all())
 
-    async def count(self) -> int:
+    async def count(self, name: str | None = None) -> int:
         stmt = select(func.count()).select_from(PromptDB)
+        if name:
+            stmt = stmt.where(PromptDB.name.like(f"%{name}%"))
         return (await self.session.execute(stmt)).scalar_one()
 
     async def list_by_owner(self, data_owner: str) -> list[PromptDB]:

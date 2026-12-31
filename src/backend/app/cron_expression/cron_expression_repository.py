@@ -8,10 +8,11 @@ class CronExpressionRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def list_all(self) -> list[CronExpressionDB]:
-        stmt = select(CronExpressionDB).order_by(
-            CronExpressionDB.sort, CronExpressionDB.id
-        )
+    async def list_all(self, description: str | None = None) -> list[CronExpressionDB]:
+        stmt = select(CronExpressionDB)
+        if description:
+            stmt = stmt.where(CronExpressionDB.description.like(f"%{description}%"))
+        stmt = stmt.order_by(CronExpressionDB.sort, CronExpressionDB.id)
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def get_by_id(self, id: int) -> CronExpressionDB | None:

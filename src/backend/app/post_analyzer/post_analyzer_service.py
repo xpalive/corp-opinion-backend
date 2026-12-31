@@ -25,8 +25,10 @@ class PostAnalyzerService:
             for definition in get_analyzer_registry().values()
         ]
 
-    async def list_all(self, db: AsyncSession) -> list[DataOwnerPostAnalyzer]:
-        rows = await DataOwnerPostAnalyzerRepository(db).list_all()
+    async def list_all(
+        self, db: AsyncSession, data_owner: str | None = None
+    ) -> list[DataOwnerPostAnalyzer]:
+        rows = await DataOwnerPostAnalyzerRepository(db).list_all(data_owner)
         owner_map = {
             owner.code: owner.name
             for owner in await DataOwnerRepository(db).list_all()

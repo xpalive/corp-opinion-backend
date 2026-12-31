@@ -11,11 +11,14 @@ from backend.utils.utils import orm_mapper, page_mapper
 
 class PromptService:
     async def paginated(
-        self, db: AsyncSession, page_info: PaginationParam
+        self,
+        db: AsyncSession,
+        page_info: PaginationParam,
+        name: str | None = None,
     ) -> PageData[Prompt]:
         rep = PromptRepository(db)
-        objs = await rep.paginated(page_info)
-        total = await rep.count()
+        objs = await rep.paginated(page_info, name)
+        total = await rep.count(name)
         return page_mapper.build_page_data(
             objs=objs, dto_cls=Prompt, pagination_param=page_info, total=total
         )

@@ -31,8 +31,9 @@ async def paginated(
     db: Annotated[AsyncSession, Depends(get_db)],
     page_info: DependsPagination,
     serv: DependsPromptService,
+    name: str | None = Query(None, description="提示词名称（模糊匹配）"),
 ) -> ResponseSchemaModel[PageData[Prompt]]:
-    page: PageData[Prompt] = await serv.paginated(db, page_info)
+    page: PageData[Prompt] = await serv.paginated(db, page_info, name)
     return response_base.success(data=page)
 
 

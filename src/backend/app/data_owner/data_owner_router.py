@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path
+from fastapi import APIRouter, Body, Depends, Path, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.data_owner import DependsDataOwnerService
@@ -20,8 +20,9 @@ router = APIRouter(prefix="/data_owner", tags=["数据归属"])
 async def list_all(
     db: Annotated[AsyncSession, Depends(get_db)],
     serv: DependsDataOwnerService,
+    name: str | None = Query(None, description="数据标签名称（模糊匹配）"),
 ) -> ResponseSchemaModel[list[DataOwner]]:
-    return response_base.success(data=await serv.list_all(db))
+    return response_base.success(data=await serv.list_all(db, name))
 
 
 @router.post("", summary="新增数据归属")

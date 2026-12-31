@@ -7,8 +7,10 @@ from backend.utils.utils import orm_mapper
 
 
 class DataOwnerService:
-    async def list_all(self, db: AsyncSession) -> list[DataOwner]:
-        objs = await DataOwnerRepository(db).list_all()
+    async def list_all(
+        self, db: AsyncSession, name: str | None = None
+    ) -> list[DataOwner]:
+        objs = await DataOwnerRepository(db).list_all(name)
         return orm_mapper.list_to_dto(objs=objs, dto_cls=DataOwner)
 
     async def create(self, db: AsyncSession, param: DataOwnerParam) -> int:

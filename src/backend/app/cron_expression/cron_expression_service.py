@@ -9,8 +9,10 @@ from backend.utils.utils import orm_mapper
 
 
 class CronExpressionService:
-    async def list_all(self, db: AsyncSession) -> list[CronExpression]:
-        objs = await CronExpressionRepository(db).list_all()
+    async def list_all(
+        self, db: AsyncSession, description: str | None = None
+    ) -> list[CronExpression]:
+        objs = await CronExpressionRepository(db).list_all(description)
         return orm_mapper.list_to_dto(objs=objs, dto_cls=CronExpression)
 
     async def create(self, db: AsyncSession, param: CronExpressionParam) -> int:
