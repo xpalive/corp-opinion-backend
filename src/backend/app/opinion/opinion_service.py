@@ -1,7 +1,7 @@
 from datetime import datetime
 from io import BytesIO
 
-from openpyxl import Workbook
+import pandas as pd
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -70,10 +70,6 @@ class CompanyOpinionService:
         data_owner = await DataOwnerRepository(db).get_by_code(query.data_owner)
         data_owner_name = data_owner.name if data_owner else query.data_owner
 
-        workbook = Workbook()
-        sheet = workbook.active
-        sheet.title = data_owner_name[:31]
-
         headers = [
             "企业名称",
             "统一信用代码",
@@ -108,19 +104,8 @@ class CompanyOpinionService:
         wrap_alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
         center_alignment = Alignment(horizontal="center", vertical="center")
 
-        sheet.append(headers)
-        sheet.row_dimensions[1].height = 28
-        for col_index, width in enumerate(column_widths, start=1):
-            sheet.column_dimensions[get_column_letter(col_index)].width = width
-            cell = sheet.cell(row=1, column=col_index)
-            cell.font = header_font
-            cell.fill = header_fill
-            cell.alignment = header_alignment
-            cell.border = thin_border
-
-        centered_columns = {3, 4, 5, 8, 10}
-        stripe_fill = PatternFill("solid", fgColor="F5F7FA")
-        for row_index, row in enumerate(rows, start=2):
+        records = []
+        for row in rows:
             search_time = row["search_time"]
             if search_time is not None:
                 search_time = search_time.strftime("%Y-%m-%d")
@@ -130,37 +115,52 @@ class CompanyOpinionService:
             analysis_time = row["analysis_time"]
             if analysis_time is not None:
                 analysis_time = analysis_time.astimezone().strftime("%Y-%m-%d %H:%M:%S")
-            values = [
-                row["company_name"],
-                row["company_credit_code"],
-                search_time,
-                create_time,
-                analysis_time,
-                row["title"] or "",
-                row["url"] or "",
-                row["tag_count"],
-                row["analysis_result"] or "",
-                status_labels.get(row["process_status"], row["process_status"]),
-                row["tags"] or "",
-            ]
-            sheet.append(values)
-            for col_index, value in enumerate(values, start=1):
-                cell = sheet.cell(row=row_index, column=col_index)
-                cell.font = body_font
-                cell.border = thin_border
-                cell.alignment = (
-                    center_alignment
-                    if col_index in centered_columns
-                    else wrap_alignment
-                )
-                if row_index % 2 == 0:
-                    cell.fill = stripe_fill
+            records.append(
+                [
+                    row["company_name"],
+                    row["company_credit_code"],
+                    search_time,
+                    create_time,
+                    analysis_time,
+                    row["title"] or "",
+                    row["url"] or "",
+                    row["tag_count"],
+                    row["analysis_result"] or "",
+                    status_labels.get(row["process_status"], row["process_status"]),
+                    row["tags"] or "",
+                ]
+            )
+        df = pd.DataFrame(records, columns=headers)
 
-        sheet.freeze_panes = "A2"
-        sheet.auto_filter.ref = sheet.dimensions
-
+        centered_columns = {3, 4, 5, 8, 10}
+        stripe_fill = PatternFill("solid", fgColor="F5F7FA")
+        sheet_name = data_owner_name[:31]
         buffer = BytesIO()
-        workbook.save(buffer)
+        with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+            df.to_excel(writer, index=False, sheet_name=sheet_name)
+            sheet = writer.sheets[sheet_name]
+            sheet.row_dimensions[1].height = 28
+            for col_index, width in enumerate(column_widths, start=1):
+                sheet.column_dimensions[get_column_letter(col_index)].width = width
+                cell = sheet.cell(row=1, column=col_index)
+                cell.font = header_font
+                cell.fill = header_fill
+                cell.alignment = header_alignment
+                cell.border = thin_border
+            for row_index in range(2, len(records) + 2):
+                for col_index in range(1, len(headers) + 1):
+                    cell = sheet.cell(row=row_index, column=col_index)
+                    cell.font = body_font
+                    cell.border = thin_border
+                    cell.alignment = (
+                        center_alignment
+                        if col_index in centered_columns
+                        else wrap_alignment
+                    )
+                    if row_index % 2 == 0:
+                        cell.fill = stripe_fill
+            sheet.freeze_panes = "A2"
+            sheet.auto_filter.ref = sheet.dimensions
         filename = (
             f"{data_owner_name}-{query.ai_provider}-"
             f"{datetime.now().strftime('%Y%m%d%H%M%S')}.xlsx"

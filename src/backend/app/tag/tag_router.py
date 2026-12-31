@@ -1,11 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Path, Query
+from fastapi import APIRouter, Body, Depends, File, Path, Query, UploadFile
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.tag import DependsTagService
 from backend.app.tag.tag_model import Tag
 from backend.app.tag.tag_schema import SubTagParam, TagMoveParam, TagParam
+from backend.common.response_code import CustomResponse, CustomResponseCode
 from backend.common.response_schema import (
     ResponseModel,
     ResponseSchemaModel,
@@ -14,6 +16,41 @@ from backend.common.response_schema import (
 from backend.database.db import get_db, get_db_transaction
 
 router = APIRouter(prefix="/tag", tags=["标签"])
+
+
+@router.post("/upload", summary="导入标签")
+async def upload_tags(
+    db: Annotated[AsyncSession, Depends(get_db_transaction)],
+    serv: DependsTagService,
+    file: Annotated[UploadFile, File(...)],
+) -> ResponseModel:
+    try:
+        rows = serv.parse_tag_excel(file)
+        if not rows:
+            return response_base.fail(
+                res=CustomResponse(
+                    code=CustomResponseCode.HTTP_400, msg="没有读到有效数据"
+                )
+            )
+        count = await serv.import_tags(db, rows)
+        return response_base.success(data=count)
+    except Exception as e:  # noqa: BLE001
+        await db.rollback()
+        return response_base.fail(
+            res=CustomResponse(
+                code=CustomResponseCode.HTTP_400, msg=f"导入失败：{str(e)}"
+            )
+        )
+
+
+@router.post("/template", summary="下载标签导入模版")
+async def download_template(serv: DependsTagService) -> StreamingResponse:
+    output = serv.generate_tag_template()
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="tag_import_template.xlsx"'},
+    )
 
 
 @router.get("/tree", summary="获取标签树")
